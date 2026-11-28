@@ -917,7 +917,9 @@ async function fetchFromRemoteStores(){
         const rows=await res.json();
         if(Array.isArray(rows)){
           const mapped=rows.map(normalizeRankingRow).filter(Boolean);
-          return {ok:true,list:mapped,source:"SUPABASE"};
+          if(mapped.length>0){
+            return {ok:true,list:mapped,source:"SUPABASE"};
+          }
         }
       }else{
         lastSupabaseErr=`HTTP ${res.status}`;
@@ -946,44 +948,67 @@ async function fetchFromRemoteStores(){
     }
   }catch{}
 
-  // 1) Try primary shared KV endpoint
+  // 1) Try CORS-friendly RESTful JSON store first (reliable on GitHub Pages)
   try{
     const controller=new AbortController();
-    const tid=setTimeout(()=>controller.abort(),7000);
+    const tid=setTimeout(()=>controller.abort(),6500);
+    const res=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{
+      method:"GET",
+      cache:"no-store",
+      mode:"cors",
+      signal:controller.signal
+    });
+    clearTimeout(tid);
+    if(res.ok){
+      const arr=await res.json();
+      if(Array.isArray(arr)&&arr.length){
+        const mergedObjs=[];
+        arr.forEach(obj=>{
+          if(obj?.data&&Array.isArray(obj.data.rankings))mergedObjs.push(...obj.data.rankings);
+        });
+        if(mergedObjs.length){
+          return {ok:true,list:mergedObjs,source:"RESTFUL_API"};
+        }
+      }
+    }
+  }catch{}
+
+  // 2) Try primary shared KV endpoint
+  try{
+    const controller=new AbortController();
+    const tid=setTimeout(()=>controller.abort(),6500);
     const res=await fetch(KVDB_URL,{method:"GET",cache:"no-store",mode:"cors",signal:controller.signal});
     clearTimeout(tid);
     if(res.ok){
       const parsed=await res.json();
       if(Array.isArray(parsed))remoteList=parsed;
       else if(parsed&&Array.isArray(parsed.rankings))remoteList=parsed.rankings;
-      return {ok:true,list:remoteList,source:"KVDB"};
+      if(remoteList.length){
+        return {ok:true,list:remoteList,source:"KVDB"};
+      }
     }
   }catch{}
 
-  // 2) Fallback shared JSON blob endpoint if available
+  // 3) Fallback shared JSON blob endpoint if available
   try{
     let blobId="";
     try{blobId=localStorage.getItem(SHARED_BIN_ID_KEY)||""}catch{}
     const targetId=blobId||DEFAULT_SHARED_BLOB_ID;
-    const res=await fetch(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(targetId)}`,{method:"GET",cache:"no-store",mode:"cors"});
+    const controller=new AbortController();
+    const tid=setTimeout(()=>controller.abort(),6500);
+    const res=await fetch(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(targetId)}`,{
+      method:"GET",
+      cache:"no-store",
+      mode:"cors",
+      signal:controller.signal
+    });
+    clearTimeout(tid);
     if(res.ok){
       const parsed=await res.json();
       if(Array.isArray(parsed))remoteList=parsed;
       else if(parsed&&Array.isArray(parsed.rankings))remoteList=parsed.rankings;
-      return {ok:true,list:remoteList,source:"JSONBLOB"};
-    }
-  }catch{}
-
-  // 3) Secondary public JSON store (restful-api.dev)
-  try{
-    const res=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{method:"GET",cache:"no-store",mode:"cors"});
-    if(res.ok){
-      const arr=await res.json();
-      if(Array.isArray(arr)&&arr.length){
-        const latest=arr[arr.length-1];
-        if(latest?.data&&Array.isArray(latest.data.rankings)){
-          return {ok:true,list:latest.data.rankings,source:"RESTFUL_API"};
-        }
+      if(remoteList.length){
+        return {ok:true,list:remoteList,source:"JSONBLOB"};
       }
     }
   }catch{}
@@ -1104,20 +1129,25 @@ async function pushToRemoteStores(mergedList){
         const newId=created?.id||(loc.split("/").pop()||"");
         if(newId){
           try{localStorage.setItem(SHARED_BIN_ID_KEY,newId)}catch{}
-          synced=true;
         }
+        synced=true;
       }
     }
   }catch{}
 
-  // Also sync to restful-api.dev so cross-device clients can retrieve shared rankings even when KV/Blob endpoints block writes
+  // Also sync to restful-api.dev so cross-device clients (including GitHub Pages) can retrieve shared rankings
   try{
-    const rList=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{method:"GET",cache:"no-store"});
+    const rList=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{
+      method:"GET",
+      cache:"no-store",
+      mode:"cors"
+    });
     const existingArr=rList.ok?await rList.json().catch(()=>[]):[];
     const existingObj=Array.isArray(existingArr)&&existingArr.length?existingArr[existingArr.length-1]:null;
     if(existingObj&&existingObj.id){
       const rUpd=await fetch(`${RESTFUL_API_BASE}/${encodeURIComponent(existingObj.id)}`,{
         method:"PUT",
+        mode:"cors",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({name:SHARED_RANKING_BOARD_KEY,data:payload})
       });
@@ -1125,6 +1155,7 @@ async function pushToRemoteStores(mergedList){
     }else{
       const rCreate=await fetch(RESTFUL_API_BASE,{
         method:"POST",
+        mode:"cors",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({name:SHARED_RANKING_BOARD_KEY,data:payload})
       });
