@@ -607,9 +607,12 @@ const RANKING_STORAGE_KEY="void_survivors_rank_v2",NICKNAME_STORAGE_KEY="void_su
 const SHARED_RANKING_BOARD_KEY="void_survivors_global_leaderboard_v1";
 const CUSTOM_CHAR_STORAGE_KEY="void_survivors_char_skins_v2";
 // Supabase 프로젝트 연결 정보
+// ※ HTTP 401이 뜨면 Supabase 대시보드 -> Settings -> API -> Project API keys 에서
+//    JWT(`eyJ...`) 형태의 `anon` `public` 키로 교체하거나, 비워두면 아래 공용 온라인 저장소로 바로 연결됩니다.
 const SUPABASE_URL="https://xhttrvmhpacpbenqcfwa.supabase.co";
-const SUPABASE_ANON_KEY="sb_publishable_2jRFT-H5gZC0g_uhQaKrKA__bus_HOK";
+const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhodHRydm1ocGFjcGJlbnFjZndhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDUwMDUsImV4cCI6MjExMTQyMTAwNX0.2VSlLWxFXfW7ilc38RCmcNOFzms7gUrUQyz6NK0GBxw";
 const SUPABASE_TABLE="void_survivors_rankings";
+const RSA_RANKING_KEY="97d422fd-4590-4933-8960-c577edac1647";
 // Shared public key-value endpoints so entries submitted on one machine are readable across other computers/browsers
 const KVDB_BUCKET="VoidSurvivorsGlobalRankV1";
 const KVDB_URL=`https://kvdb.io/${KVDB_BUCKET}/${SHARED_RANKING_BOARD_KEY}`;
@@ -865,18 +868,27 @@ function hasSupabaseConfig(){
 function getSupabaseHeaders(prefer=""){
   const h={
     "apikey":SUPABASE_ANON_KEY,
-    "Authorization":`Bearer ${SUPABASE_ANON_KEY}`,
-    "Content-Type":"application/json"
+    "Content-Type":"application/json",
+    "Accept":"application/json"
   };
+  if(String(SUPABASE_ANON_KEY||"").startsWith("eyJ")){
+    h["Authorization"]=`Bearer ${SUPABASE_ANON_KEY}`;
+  }
+  if(RSA_RANKING_KEY){
+    h["x-rsa-key"]=RSA_RANKING_KEY;
+  }
   if(prefer)h["Prefer"]=prefer;
   return h;
 }
 
 function normalizeRankingRow(row){
   if(!row||typeof row!=="object")return null;
+  const pid=String(row.playerId||row.player_id||row.id||"").trim();
+  const name=String(row.name||"").trim();
+  if(!pid&&!name)return null;
   return{
-    playerId:String(row.playerId||row.player_id||""),
-    name:String(row.name||"탐험가"),
+    playerId:pid||`row_${name}`,
+    name:name||"탐험가",
     job:String(row.job||"기사"),
     wave:Number(row.wave||1),
     time:Number(row.time||0),
@@ -886,46 +898,52 @@ function normalizeRankingRow(row){
   };
 }
 
+async function fetchJsonWithTimeout(url,options={},timeoutMs=7500){
+  const controller=new AbortController();
+  const tid=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+    const res=await fetch(url,{...options,signal:controller.signal});
+    clearTimeout(tid);
+    return res;
+  }catch(err){
+    clearTimeout(tid);
+    throw err;
+  }
+}
+
 async function fetchFromRemoteStores(){
   let remoteList=[];
-  let lastSupabaseErr="";
+  let lastErr="";
 
-  // 0-A) Try Supabase table first when configured (works on GitHub Pages, mobile, and downloaded local HTML)
+  // 0-A) Try Supabase table first when configured
   if(hasSupabaseConfig()){
     try{
       const baseUrl=`${SUPABASE_URL.replace(/\/+$/,"")}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}`;
-      const controller=new AbortController();
-      const tid=setTimeout(()=>controller.abort(),9000);
-      let res=await fetch(`${baseUrl}?select=*&order=score.desc,time.desc,kills.desc&limit=20`,{
+      let res=await fetchJsonWithTimeout(`${baseUrl}?select=*&order=score.desc,time.desc,kills.desc&limit=25`,{
         method:"GET",
         cache:"no-store",
         mode:"cors",
-        headers:getSupabaseHeaders(),
-        signal:controller.signal
-      });
+        headers:getSupabaseHeaders()
+      },8000);
       if(!res.ok){
-        res=await fetch(`${baseUrl}?select=*&limit=40`,{
+        res=await fetchJsonWithTimeout(`${baseUrl}?select=*&limit=50`,{
           method:"GET",
           cache:"no-store",
           mode:"cors",
-          headers:getSupabaseHeaders(),
-          signal:controller.signal
-        });
+          headers:getSupabaseHeaders()
+        },8000);
       }
-      clearTimeout(tid);
       if(res.ok){
-        const rows=await res.json();
+        const rows=await res.json().catch(()=>[]);
         if(Array.isArray(rows)){
           const mapped=rows.map(normalizeRankingRow).filter(Boolean);
-          if(mapped.length>0){
-            return {ok:true,list:mapped,source:"SUPABASE"};
-          }
+          return {ok:true,list:mapped,source:"SUPABASE"};
         }
       }else{
-        lastSupabaseErr=`HTTP ${res.status}`;
+        lastErr=`SB_${res.status}`;
       }
     }catch(e){
-      lastSupabaseErr=e?.name==="AbortError"?"TIMEOUT":"NETWORK";
+      lastErr=e?.name==="AbortError"?"SB_TIMEOUT":"SB_ERR";
     }
   }
 
@@ -948,19 +966,15 @@ async function fetchFromRemoteStores(){
     }
   }catch{}
 
-  // 1) Try CORS-friendly RESTful JSON store first (reliable on GitHub Pages)
+  // 1) Try CORS-friendly RESTful JSON store
   try{
-    const controller=new AbortController();
-    const tid=setTimeout(()=>controller.abort(),6500);
-    const res=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{
+    const res=await fetchJsonWithTimeout(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{
       method:"GET",
       cache:"no-store",
-      mode:"cors",
-      signal:controller.signal
-    });
-    clearTimeout(tid);
+      mode:"cors"
+    },6500);
     if(res.ok){
-      const arr=await res.json();
+      const arr=await res.json().catch(()=>[]);
       if(Array.isArray(arr)&&arr.length){
         const mergedObjs=[];
         arr.forEach(obj=>{
@@ -975,12 +989,9 @@ async function fetchFromRemoteStores(){
 
   // 2) Try primary shared KV endpoint
   try{
-    const controller=new AbortController();
-    const tid=setTimeout(()=>controller.abort(),6500);
-    const res=await fetch(KVDB_URL,{method:"GET",cache:"no-store",mode:"cors",signal:controller.signal});
-    clearTimeout(tid);
+    const res=await fetchJsonWithTimeout(KVDB_URL,{method:"GET",cache:"no-store",mode:"cors"},6500);
     if(res.ok){
-      const parsed=await res.json();
+      const parsed=await res.json().catch(()=>null);
       if(Array.isArray(parsed))remoteList=parsed;
       else if(parsed&&Array.isArray(parsed.rankings))remoteList=parsed.rankings;
       if(remoteList.length){
@@ -994,17 +1005,13 @@ async function fetchFromRemoteStores(){
     let blobId="";
     try{blobId=localStorage.getItem(SHARED_BIN_ID_KEY)||""}catch{}
     const targetId=blobId||DEFAULT_SHARED_BLOB_ID;
-    const controller=new AbortController();
-    const tid=setTimeout(()=>controller.abort(),6500);
-    const res=await fetch(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(targetId)}`,{
+    const res=await fetchJsonWithTimeout(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(targetId)}`,{
       method:"GET",
       cache:"no-store",
-      mode:"cors",
-      signal:controller.signal
-    });
-    clearTimeout(tid);
+      mode:"cors"
+    },6500);
     if(res.ok){
-      const parsed=await res.json();
+      const parsed=await res.json().catch(()=>null);
       if(Array.isArray(parsed))remoteList=parsed;
       else if(parsed&&Array.isArray(parsed.rankings))remoteList=parsed.rankings;
       if(remoteList.length){
@@ -1013,11 +1020,11 @@ async function fetchFromRemoteStores(){
     }
   }catch{}
 
-  return {ok:false,list:[],source:"LOCAL",err:lastSupabaseErr};
+  return {ok:false,list:[],source:"LOCAL",err:lastErr};
 }
 
 async function pushToRemoteStores(mergedList){
-  const payload={updatedAt:Date.now(),rankings:mergedList.slice(0,15)};
+  const payload={updatedAt:Date.now(),rsaKey:RSA_RANKING_KEY,rankings:mergedList.slice(0,15)};
   let synced=false;
 
   // 0-A) Sync top rankings to Supabase table
@@ -1036,33 +1043,33 @@ async function pushToRemoteStores(mergedList){
           score:Number(item.score||0),
           updated_at:Number(item.updatedAt||Date.now())
         };
-        let rUpd=await fetch(`${baseUrl}?on_conflict=player_id`,{
+        let rUpd=await fetchJsonWithTimeout(`${baseUrl}?on_conflict=player_id`,{
           method:"POST",
           mode:"cors",
           headers:getSupabaseHeaders("resolution=merge-duplicates,return=minimal"),
           body:JSON.stringify(rowBody)
-        });
+        },6500);
         if(!rUpd.ok){
-          const checkRes=await fetch(`${baseUrl}?player_id=eq.${encodeURIComponent(pid)}&select=player_id`,{
+          const checkRes=await fetchJsonWithTimeout(`${baseUrl}?player_id=eq.${encodeURIComponent(pid)}&select=player_id`,{
             method:"GET",
             mode:"cors",
             headers:getSupabaseHeaders()
-          });
+          },5000);
           const existingRows=checkRes.ok?await checkRes.json().catch(()=>[]):[];
           if(Array.isArray(existingRows)&&existingRows.length>0){
-            rUpd=await fetch(`${baseUrl}?player_id=eq.${encodeURIComponent(pid)}`,{
+            rUpd=await fetchJsonWithTimeout(`${baseUrl}?player_id=eq.${encodeURIComponent(pid)}`,{
               method:"PATCH",
               mode:"cors",
               headers:getSupabaseHeaders("return=minimal"),
               body:JSON.stringify(rowBody)
-            });
+            },6500);
           }else{
-            rUpd=await fetch(baseUrl,{
+            rUpd=await fetchJsonWithTimeout(baseUrl,{
               method:"POST",
               mode:"cors",
               headers:getSupabaseHeaders("return=minimal"),
               body:JSON.stringify(rowBody)
-            });
+            },6500);
           }
         }
         if(rUpd.ok)synced=true;
@@ -1095,15 +1102,12 @@ async function pushToRemoteStores(mergedList){
   }catch{}
 
   try{
-    const controller=new AbortController();
-    const tid=setTimeout(()=>controller.abort(),5000);
-    const res=await fetch(KVDB_URL,{
+    const res=await fetchJsonWithTimeout(KVDB_URL,{
       method:"PUT",
+      mode:"cors",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify(payload),
-      signal:controller.signal
-    });
-    clearTimeout(tid);
+      body:JSON.stringify(payload)
+    },5500);
     if(res.ok)synced=true;
   }catch{}
 
@@ -1111,18 +1115,20 @@ async function pushToRemoteStores(mergedList){
     let blobId="";
     try{blobId=localStorage.getItem(SHARED_BIN_ID_KEY)||""}catch{}
     if(blobId){
-      const rPut=await fetch(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(blobId)}`,{
+      const rPut=await fetchJsonWithTimeout(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(blobId)}`,{
         method:"PUT",
+        mode:"cors",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify(payload)
-      });
+      },5500);
       if(rPut.ok)synced=true;
     }else{
-      const rPost=await fetch(SUPER_JSONBLOB_BASE,{
+      const rPost=await fetchJsonWithTimeout(SUPER_JSONBLOB_BASE,{
         method:"POST",
+        mode:"cors",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify(payload)
-      });
+      },5500);
       if(rPost.ok){
         const created=await rPost.json().catch(()=>null);
         const loc=rPost.headers.get("Location")||"";
@@ -1137,28 +1143,28 @@ async function pushToRemoteStores(mergedList){
 
   // Also sync to restful-api.dev so cross-device clients (including GitHub Pages) can retrieve shared rankings
   try{
-    const rList=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{
+    const rList=await fetchJsonWithTimeout(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{
       method:"GET",
       cache:"no-store",
       mode:"cors"
-    });
+    },5500);
     const existingArr=rList.ok?await rList.json().catch(()=>[]):[];
     const existingObj=Array.isArray(existingArr)&&existingArr.length?existingArr[existingArr.length-1]:null;
     if(existingObj&&existingObj.id){
-      const rUpd=await fetch(`${RESTFUL_API_BASE}/${encodeURIComponent(existingObj.id)}`,{
+      const rUpd=await fetchJsonWithTimeout(`${RESTFUL_API_BASE}/${encodeURIComponent(existingObj.id)}`,{
         method:"PUT",
         mode:"cors",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({name:SHARED_RANKING_BOARD_KEY,data:payload})
-      });
+      },5500);
       if(rUpd.ok)synced=true;
     }else{
-      const rCreate=await fetch(RESTFUL_API_BASE,{
+      const rCreate=await fetchJsonWithTimeout(RESTFUL_API_BASE,{
         method:"POST",
         mode:"cors",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({name:SHARED_RANKING_BOARD_KEY,data:payload})
-      });
+      },5500);
       if(rCreate.ok)synced=true;
     }
   }catch{}
@@ -1172,7 +1178,7 @@ async function fetchOnlineRankings(){
   if(remote.ok){
     onlineRankingsCache=mergeAndSortRankings(remote.list,local);
     saveLocalRankings(onlineRankingsCache);
-    setRankingBadge(currentUiLang==="en"?"🌐 ONLINE SYNCED":"🌐 온라인 랭킹 연동됨",true);
+    setRankingBadge(currentUiLang==="en"?`🌐 ONLINE (${remote.source})`:`🌐 온라인 (${remote.source})`,true);
   }else{
     onlineRankingsCache=mergeAndSortRankings(local,[]);
     const errSuffix=remote.err?` (${remote.err})`:"";
