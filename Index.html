@@ -1,0 +1,3678 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>공허 서바이버즈 - VOID SOULS (FINAL)</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap');
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;margin:0;padding:0}
+body,html{width:100%;height:100%;overflow:hidden;background:#080612;font-family:'Gowun Dodum',sans-serif;color:#f5f3ff;touch-action:none}
+#game-container{position:relative;width:100vw;height:100vh;display:flex;justify-content:center;align-items:center}
+canvas{display:block;background:#0b0818;box-shadow:0 0 45px rgba(0,0,0,.95)}
+.ui-layer{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+.interactive{pointer-events:auto}
+#title-screen{position:absolute;inset:0;background:linear-gradient(rgba(10,7,20,.88),rgba(6,4,14,.96)),radial-gradient(circle at 50% 24%,#3c1b63 0%,#080612 75%);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;z-index:100;padding:20px;overflow-y:auto}
+.game-title{font-family:'Jua',sans-serif;font-size:clamp(2.1rem,6.5vw,3.6rem);color:#e2d4ff;text-shadow:0 0 22px rgba(186,133,255,.75),3px 3px 0 #080612;letter-spacing:2px;text-align:center}
+.subtitle{font-size:clamp(.88rem,2.4vw,1.15rem);color:#c8b6ff;margin:4px 0 14px;text-align:center}
+.character-select-container{display:flex;gap:11px;margin-bottom:12px;flex-wrap:wrap;justify-content:center;max-width:96%}
+.char-card{background:rgba(20,14,38,.92);border:2px solid #4c3575;border-radius:15px;padding:11px;width:152px;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:.2s;box-shadow:0 8px 18px rgba(0,0,0,.5)}
+.char-card:hover,.char-card.selected{border-color:#e2d4ff;transform:translateY(-4px);box-shadow:0 10px 24px rgba(177,128,255,.32);background:rgba(38,24,68,.96)}
+.char-avatar{width:52px;height:52px;border-radius:50%;background:#0a0714;border:2px solid #c79bff;display:flex;align-items:center;justify-content:center;margin-bottom:7px;font-size:1.5rem}
+.char-name{font-family:'Jua',sans-serif;font-size:1.08rem;color:#fff;margin-bottom:3px;text-align:center}
+.char-desc{font-size:.76rem;color:#d0c4f0;text-align:center;line-height:1.3}
+.rank-name-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px;background:rgba(18,12,34,.92);border:1px solid #5c3f8c;padding:7px 13px;border-radius:12px;width:clamp(280px,88vw,400px)}
+.rank-name-bar label{font-family:'Jua',sans-serif;font-size:.92rem;color:#e2d4ff;white-space:nowrap}
+.rank-name-input,.custom-input,.custom-select{background:#090614;border:1px solid #4a3373;color:#fff;padding:6px 10px;border-radius:8px;font-size:.88rem;outline:none}
+.rank-name-input{flex:1}.rank-name-input:focus{border-color:#e2d4ff}
+.btn-main{font-family:'Jua',sans-serif;font-size:clamp(1.05rem,3.6vw,1.5rem);padding:9px 32px;background:linear-gradient(135deg,#5a2ea6,#9b5de5);color:#fff;border:1px solid #d8c3ff;border-radius:50px;cursor:pointer;box-shadow:0 6px 20px rgba(123,66,224,.45);transition:.2s;margin:4px}
+.btn-main:hover{transform:scale(1.04)}
+.btn-secondary{background:linear-gradient(135deg,#25193d,#432d6e);box-shadow:0 6px 16px rgba(0,0,0,.5)}
+.btn-danger{background:linear-gradient(135deg,#691b49,#c92a6a);box-shadow:0 6px 18px rgba(201,42,106,.35)}
+.ranking-card{background:rgba(15,10,28,.94);border:1px solid #483270;border-radius:14px;padding:11px 15px;width:clamp(290px,90vw,540px);margin-top:10px;max-height:195px;overflow-y:auto}
+.ranking-header{font-family:'Jua',sans-serif;font-size:1.05rem;color:#e2d4ff;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center}
+.online-badge{font-size:.72rem;padding:2px 8px;border-radius:999px;background:rgba(216,195,255,.15);border:1px solid #d8c3ff;color:#f5f3ff}
+.ranking-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.ranking-table th,.ranking-table td{padding:4px 6px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08)}
+.ranking-table th{color:#a899cc;font-weight:normal}
+.rank-1{color:#ffffff;font-weight:bold}.rank-2{color:#e2d4ff;font-weight:bold}.rank-3{color:#c09cf7;font-weight:bold}
+#hud{padding:11px;display:flex;justify-content:space-between;align-items:flex-start}
+.hud-left{display:flex;flex-direction:column;gap:7px}
+.stats-panel{background:rgba(12,8,24,.86);border:1px solid #4d3578;border-radius:12px;padding:8px 12px;min-width:190px;backdrop-filter:blur(5px)}
+.btn-status{background:rgba(26,17,48,.92);border:1px solid #8c52ff;color:#fff;font-family:'Jua',sans-serif;font-size:.86rem;padding:5px 11px;border-radius:10px;cursor:pointer;text-align:center}
+.bar-container{width:100%;height:10px;background:#161026;border-radius:5px;margin-top:4px;overflow:hidden;border:1px solid #3c2961;position:relative}
+.bar-fill-hp{height:100%;background:linear-gradient(90deg,#7b2cbf,#e2d4ff);width:100%;transition:width .15s}
+.bar-fill-exp{height:100%;background:linear-gradient(90deg,#4c2a85,#b892ff);width:0%;transition:width .15s}
+.bar-fill-ult{height:100%;background:linear-gradient(90deg,#2c164d,#ffffff);width:100%;transition:width .15s}
+.bar-text{position:absolute;width:100%;text-align:center;font-size:.66rem;line-height:10px;font-weight:bold;top:0;text-shadow:1px 1px 2px #000}
+.hud-right{font-family:'Jua',sans-serif;text-align:right;text-shadow:2px 2px 5px #000}
+.wave-badge{display:inline-block;background:rgba(123,66,224,.28);border:1px solid #d8c3ff;color:#fff;padding:2px 9px;border-radius:999px;font-size:.85rem;margin-bottom:2px}
+#boss-hp-container{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:70%;max-width:450px;background:rgba(11,7,20,.92);border:1px solid #d8c3ff;border-radius:10px;padding:6px 12px;display:none;flex-direction:column;align-items:center}
+#boss-warning-banner{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:rgba(42,10,48,.92);border:1.5px solid #ff6b9d;color:#fff;padding:7px 16px;border-radius:12px;font-family:'Jua',sans-serif;font-size:.95rem;display:none;z-index:65;box-shadow:0 0 22px rgba(255,65,120,.45);text-align:center;max-width:92vw}
+.modal-screen{position:absolute;inset:0;background:rgba(7,5,16,.92);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:90;backdrop-filter:blur(7px);padding:15px;overflow-y:auto}
+#surrender-confirm-modal{z-index:110;background:rgba(5,3,12,.88)}
+.confirm-box,.info-box,.roulette-box,.custom-box{background:#130d26;border:1px solid #6a48a8;border-radius:16px;padding:18px;box-shadow:0 0 32px rgba(138,79,255,.28)}
+.confirm-box{width:clamp(280px,85vw,380px);text-align:center;display:flex;flex-direction:column;gap:12px;border-color:#d8c3ff}
+.modal-title{font-family:'Jua',sans-serif;font-size:clamp(1.7rem,4.8vw,2.4rem);color:#e2d4ff;text-shadow:0 0 16px rgba(216,195,255,.5);margin-bottom:14px;text-align:center}
+.card-list{display:flex;gap:11px;flex-wrap:wrap;justify-content:center;max-width:850px}
+.upgrade-card{background:rgba(22,15,43,.96);border:1px solid #5c3f8c;border-radius:15px;padding:13px;width:185px;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:.2s}
+.upgrade-card:hover{border-color:#ffffff;transform:translateY(-4px);background:rgba(36,24,66,.98)}
+.upgrade-icon{font-size:1.9rem;margin-bottom:5px}.upgrade-name{font-family:'Jua',sans-serif;font-size:1.02rem;color:#fff;margin-bottom:3px;text-align:center}
+.upgrade-type{font-size:.72rem;color:#d8c3ff;margin-bottom:5px;font-weight:bold}.upgrade-desc{font-size:.76rem;color:#cfc4eb;text-align:center;line-height:1.3}
+.info-box{width:clamp(300px,90vw,640px);max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.info-section-title{font-family:'Jua',sans-serif;font-size:1.12rem;color:#e2d4ff;border-bottom:1px solid #352359;padding-bottom:4px;margin-bottom:7px}
+.equipped-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:7px}
+.equipped-item{background:#0c0819;border:1px solid #442e6e;border-radius:10px;padding:7px;display:flex;align-items:center;gap:7px;font-size:.82rem}
+.recipe-list{display:flex;flex-direction:column;gap:7px}.recipe-row{background:#0c0819;border:1px solid #36245c;border-radius:10px;padding:9px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:.82rem}
+.custom-box{display:flex;flex-direction:column;align-items:center;gap:9px;width:clamp(280px,88vw,380px)}
+.custom-input,.custom-select{width:100%;text-align:center}
+.custom-upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.custom-upload-card{background:#0c0819;border:1px solid #483270;border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.custom-upload-label{font-family:'Jua',sans-serif;font-size:.82rem;color:#e2d4ff;text-align:center}
+.custom-preview-box{width:64px;height:64px;border:1px dashed #d8c3ff;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:.74rem;color:#b8a8de;overflow:hidden;background:#080512}
+.audio-quick-btn{background:rgba(18,12,34,.92);border:1px solid #6a48a8;color:#e2d4ff;font-family:'Jua',sans-serif;font-size:.82rem;padding:5px 10px;border-radius:10px;cursor:pointer;transition:.15s}
+.audio-quick-btn:hover{border-color:#fff;color:#fff}
+.mixer-panel{background:#0c0819;border:1px solid #442e6e;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.mixer-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.86rem}
+.mixer-label{min-width:110px;font-family:'Jua',sans-serif;color:#e2d4ff;display:flex;align-items:center;gap:6px}
+.mixer-slider{flex:1;accent-color:#9b5de5;cursor:pointer;height:6px}
+.mixer-val{min-width:44px;text-align:right;color:#d8c3ff;font-weight:bold;font-size:.82rem}
+.mixer-mute-btn{background:#23163d;border:1px solid #6a48a8;color:#fff;border-radius:8px;padding:3px 8px;font-size:.76rem;cursor:pointer}
+.mixer-mute-btn.muted{background:#591838;border-color:#ff6b9d;color:#ffd6e4}
+
+#joystick-zone{position:absolute;bottom:34px;left:30px;width:136px;height:136px;background:rgba(216,195,255,.09);border:1.5px solid rgba(216,195,255,.36);border-radius:50%;display:none;touch-action:none;z-index:50}
+#joystick-knob{position:absolute;top:40px;left:40px;width:56px;height:56px;background:rgba(216,195,255,.52);border-radius:50%;pointer-events:none}
+#ult-btn{position:absolute;bottom:38px;right:34px;width:78px;height:78px;border-radius:50%;background:linear-gradient(135deg,#4c2a85,#9b5de5);border:2.5px solid #ffffff;color:#fff;font-size:1.95rem;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(155,93,229,.75);cursor:pointer;z-index:50}
+:root{
+  --ui-font-scale: 1.12;
+  --dungeon-stone: #140f24;
+  --dungeon-stone-deep: #090612;
+  --dungeon-trim: #7c52c8;
+  --dungeon-ember: #e2d4ff;
+}
+html[data-font-size="small"]{ --ui-font-scale: 0.96; }
+html[data-font-size="medium"]{ --ui-font-scale: 1.14; }
+html[data-font-size="large"]{ --ui-font-scale: 1.34; }
+
+body,html{
+  font-size: calc(16px * var(--ui-font-scale));
+}
+
+#title-screen{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(circle at 12% 28%, rgba(255, 149, 51, 0.24) 0%, rgba(168, 85, 247, 0.14) 18%, rgba(8, 5, 16, 0) 36%),
+    radial-gradient(circle at 88% 28%, rgba(255, 149, 51, 0.24) 0%, rgba(168, 85, 247, 0.14) 18%, rgba(8, 5, 16, 0) 36%),
+    radial-gradient(ellipse at 50% 24%, rgba(56, 33, 96, 0.36) 0%, rgba(12, 9, 22, 0.88) 56%, rgba(4, 2, 10, 0.97) 100%),
+    repeating-linear-gradient(180deg,
+      rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px,
+      rgba(0,0,0,0.45) 2px, rgba(0,0,0,0.45) 3px,
+      transparent 3px, transparent 38px),
+    repeating-linear-gradient(90deg,
+      rgba(0,0,0,0.38) 0px, rgba(0,0,0,0.38) 2px,
+      rgba(255,255,255,0.015) 3px, rgba(255,255,255,0.015) 4px,
+      transparent 4px, transparent 68px),
+    linear-gradient(180deg, #151024 0%, #0b0815 55%, #06040c 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  z-index:100;padding:18px 16px 28px;overflow-y:auto;
+}
+
+.dungeon-gate-frame{
+  position:relative;
+  width:min(96vw, 790px);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(155, 93, 229, 0.16), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 1px, transparent 1px, transparent 18px),
+    linear-gradient(180deg, #1b142e 0%, #100b1f 52%, #090612 100%);
+  border:3px solid #4c3678;
+  border-top:5px solid #8a63d2;
+  border-radius:36px 36px 14px 14px;
+  padding:18px 20px 22px;
+  box-shadow:
+    0 0 0 2px #090512,
+    0 0 0 5px #2a1c47,
+    0 18px 46px rgba(0, 0, 0, 0.85),
+    0 0 42px rgba(139, 92, 246, 0.24),
+    inset 0 2px 4px rgba(255, 255, 255, 0.12),
+    inset 0 -10px 24px rgba(0, 0, 0, 0.72);
+  display:flex;flex-direction:column;align-items:center;
+}
+
+.dungeon-gate-frame::before,
+.dungeon-gate-frame::after{
+  content:"";
+  position:absolute;
+  top:14px;
+  width:10px;height:10px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 35%, #d8c3ff, #4c3678 70%, #120b21);
+  box-shadow:0 0 6px rgba(0,0,0,0.9), inset 0 1px 1px rgba(255,255,255,0.5);
+}
+.dungeon-gate-frame::before{left:14px}
+.dungeon-gate-frame::after{right:14px}
+
+.dungeon-controls-cluster{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.lang-switcher{
+  display:inline-flex;align-items:center;gap:4px;
+  background:rgba(15, 10, 30, 0.94);
+  border:1px solid #6443a3;
+  border-radius:10px;
+  padding:3px 6px;
+}
+.lang-btn{
+  font-family:'Jua',sans-serif;
+  font-size:0.82rem;
+  padding:4px 9px;
+  border-radius:7px;
+  border:1px solid transparent;
+  background:transparent;
+  color:#cbbbe8;
+  cursor:pointer;
+  transition:0.15s;
+  white-space:nowrap;
+}
+.lang-btn:hover{color:#ffffff;background:rgba(123, 66, 224, 0.25)}
+.lang-btn.active{
+  color:#ffffff;
+  background:linear-gradient(135deg, #4c238f, #8b5cf6);
+  border-color:#e2d4ff;
+  box-shadow:0 0 10px rgba(139, 92, 246, 0.5);
+}
+
+.dungeon-top-bar{
+  width:100%;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:10px;
+  padding:6px 10px;
+  background:rgba(9, 6, 18, 0.72);
+  border:1px solid rgba(155, 93, 229, 0.38);
+  border-radius:12px;
+}
+
+.dungeon-gate-tag{
+  font-family:'Jua',sans-serif;
+  font-size:0.88rem;
+  color:#d8c3ff;
+  letter-spacing:0.6px;
+  display:flex;align-items:center;gap:6px;
+}
+
+.torch-flicker{
+  display:inline-block;
+  animation:torchPulse 1.5s infinite ease-in-out;
+  filter:drop-shadow(0 0 8px rgba(199, 155, 255, 0.85));
+}
+@keyframes torchPulse{
+  0%,100%{transform:scale(1) rotate(-3deg);opacity:0.9}
+  50%{transform:scale(1.14) rotate(3deg);opacity:1}
+}
+
+.font-scale-switcher{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(17, 11, 34, 0.92);
+  border:1px solid #6443a3;
+  border-radius:10px;
+  padding:3px 6px;
+}
+.font-scale-title{
+  font-family:'Jua',sans-serif;
+  font-size:0.82rem;
+  color:#c8b6ff;
+  padding:0 4px;
+  white-space:nowrap;
+}
+.font-size-btn{
+  font-family:'Jua',sans-serif;
+  font-size:0.82rem;
+  padding:4px 9px;
+  border-radius:7px;
+  border:1px solid transparent;
+  background:transparent;
+  color:#cbbbe8;
+  cursor:pointer;
+  transition:0.15s;
+  white-space:nowrap;
+}
+.font-size-btn:hover{color:#ffffff;background:rgba(123, 66, 224, 0.25)}
+.font-size-btn.active{
+  color:#ffffff;
+  background:linear-gradient(135deg, #5a2ea6, #9b5de5);
+  border-color:#e2d4ff;
+  box-shadow:0 0 12px rgba(155, 93, 229, 0.55);
+}
+
+.game-title{
+  font-family:'Jua',sans-serif;
+  font-size:clamp(2.35rem, 6.8vw, 3.85rem);
+  color:#f3ebff;
+  text-shadow:0 0 24px rgba(186,133,255,.8), 0 4px 0 #1b0e36, 4px 5px 0 #06040d;
+  letter-spacing:2.5px;
+  text-align:center;
+}
+.subtitle{
+  font-size:clamp(1.0rem, 2.5vw, 1.24rem);
+  color:#d5c5ff;
+  margin:5px 0 14px;
+  text-align:center;
+}
+
+.dungeon-divider{
+  width:100%;height:1px;
+  background:linear-gradient(90deg, transparent, rgba(199,155,255,0.55), transparent);
+  margin:4px 0 12px;
+}
+
+.character-select-container{display:flex;gap:11px;margin-bottom:12px;flex-wrap:wrap;justify-content:center;width:100%}
+.char-card{
+  background:linear-gradient(180deg, rgba(26,18,48,.95) 0%, rgba(13,9,26,.98) 100%);
+  border:2px solid #523980;
+  border-radius:15px;
+  padding:12px 10px;
+  width:148px;
+  display:flex;flex-direction:column;align-items:center;cursor:pointer;
+  transition:.2s;
+  box-shadow:0 8px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.char-card:hover,.char-card.selected{
+  border-color:#f3ebff;
+  transform:translateY(-4px);
+  box-shadow:0 10px 26px rgba(177,128,255,.38);
+  background:linear-gradient(180deg, rgba(46,29,82,.98) 0%, rgba(18,12,34,.99) 100%);
+}
+.char-avatar{
+  width:54px;height:54px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #2b184f, #090612);
+  border:2px solid #d4b2ff;
+  display:flex;align-items:center;justify-content:center;
+  margin-bottom:8px;font-size:1.6rem;
+  box-shadow:inset 0 0 12px rgba(155,93,229,0.35);
+}
+.char-name{font-family:'Jua',sans-serif;font-size:1.12rem;color:#fff;margin-bottom:4px;text-align:center}
+.char-desc{font-size:0.86rem;color:#dcd0f7;text-align:center;line-height:1.35}
+
+.rank-name-bar{
+  display:flex;align-items:center;gap:8px;margin-bottom:10px;
+  background:rgba(16,11,31,.94);border:1px solid #6444a1;
+  padding:8px 14px;border-radius:12px;width:100%;max-width:430px;min-width:0;overflow:hidden;
+}
+.rank-name-bar label{font-family:'Jua',sans-serif;font-size:1.02rem;color:#e2d4ff;white-space:nowrap;flex-shrink:0}
+.rank-name-input,.custom-input,.custom-select{
+  background:#090614;border:1px solid #523980;color:#fff;
+  padding:7px 11px;border-radius:8px;font-size:1.0rem;outline:none;min-width:0;
+}
+.rank-name-input{flex:1;width:100%;max-width:100%}.rank-name-input:focus{border-color:#ffffff}
+
+.btn-main{
+  font-family:'Jua',sans-serif;
+  font-size:clamp(1.15rem, 3.6vw, 1.55rem);
+  padding:10px 34px;
+  background:linear-gradient(135deg,#5a2ea6,#9b5de5);
+  color:#fff;border:1px solid #e6d6ff;border-radius:50px;
+  cursor:pointer;box-shadow:0 6px 22px rgba(123,66,224,.5);
+  transition:.2s;margin:4px;
+}
+.btn-main:hover{transform:scale(1.04);box-shadow:0 8px 28px rgba(177,128,255,.65)}
+.btn-secondary{background:linear-gradient(135deg,#25193d,#432d6e);box-shadow:0 6px 16px rgba(0,0,0,.5)}
+.btn-danger{background:linear-gradient(135deg,#691b49,#c92a6a);box-shadow:0 6px 18px rgba(201,42,106,.35)}
+
+.ranking-card{
+  background:rgba(13,9,25,.95);border:1px solid #523882;
+  border-radius:14px;padding:12px 16px;width:100%;max-width:660px;
+  margin-top:10px;max-height:205px;overflow-y:auto;
+}
+.ranking-header{font-family:'Jua',sans-serif;font-size:1.15rem;color:#e2d4ff;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.online-badge{font-size:0.8rem;padding:3px 9px;border-radius:999px;background:rgba(216,195,255,.15);border:1px solid #d8c3ff;color:#f5f3ff}
+.ranking-table{width:100%;border-collapse:collapse;font-size:0.92rem}
+.ranking-table th,.ranking-table td{padding:5px 7px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08)}
+.ranking-table th{color:#b4a5d9;font-weight:normal}
+.rank-1{color:#ffffff;font-weight:bold}.rank-2{color:#e2d4ff;font-weight:bold}.rank-3{color:#c09cf7;font-weight:bold}
+
+.modal-title{font-family:'Jua',sans-serif;font-size:clamp(1.85rem, 5vw, 2.55rem);color:#e2d4ff;text-shadow:0 0 16px rgba(216,195,255,.5);margin-bottom:14px;text-align:center}
+.upgrade-card{background:rgba(22,15,43,.96);border:1px solid #5c3f8c;border-radius:15px;padding:14px;width:210px;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:.2s}
+.upgrade-card:hover{border-color:#ffffff;transform:translateY(-4px);background:rgba(36,24,66,.98)}
+.upgrade-icon{font-size:2rem;margin-bottom:6px}.upgrade-name{font-family:'Jua',sans-serif;font-size:1.14rem;color:#fff;margin-bottom:4px;text-align:center}
+.upgrade-type{font-size:0.86rem;color:#d8c3ff;margin-bottom:6px;font-weight:bold}.upgrade-desc{font-size:0.9rem;color:#d8cdf2;text-align:center;line-height:1.36}
+
+@media (max-width:640px){
+  .stats-panel{min-width:154px;padding:7px 10px;border-radius:11px}
+  .btn-status{font-size:.82rem;padding:6px 10px}
+  .wave-badge{font-size:.8rem;padding:2px 8px}
+  .char-card{width:calc(50% - 8px);max-width:175px;padding:10px}
+  .upgrade-card{width:calc(50% - 8px);max-width:195px;padding:11px}
+}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+  <div class="ui-layer">
+    <div id="hud">
+      <div class="hud-left">
+        <div class="stats-panel">
+          <div style="display:flex;justify-content:space-between;font-size:.84rem;font-weight:bold">
+            <span id="player-lvl">LV. 1</span><span id="player-name">흑연의 기사</span>
+          </div>
+          <div class="bar-container"><div id="hp-bar" class="bar-fill-hp"></div><div id="hp-text" class="bar-text">160 / 160</div></div>
+          <div class="bar-container"><div id="exp-bar" class="bar-fill-exp"></div><div id="exp-text" class="bar-text">0 / 10</div></div>
+          <div class="bar-container" style="margin-top:4px;height:6px"><div id="ult-bar" class="bar-fill-ult"></div></div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn-status interactive" id="hud-status-btn" onclick="toggleStatusModal()">🎒 장비 / 도감 (Tab)</button><button class="audio-quick-btn interactive" id="hud-audio-btn" onclick="toggleAudioModal()">🔊 소리 설정</button></div>
+      </div>
+      <div class="hud-right">
+        <div class="wave-badge" id="wave-badge">🌀 WAVE 1</div>
+        <div id="game-timer" style="font-size:clamp(1.2rem,3.4vw,1.55rem);color:#e2d4ff">00:00</div>
+        <div style="font-size:.88rem;color:#d8c3ff" id="kill-count">처치: 0</div>
+        <div style="font-size:.82rem;color:#f3ebff" id="score-hud">점수: 0</div>
+      </div>
+    </div>
+
+    <div id="boss-warning-banner">⚠️ 보스 웨이브 경보! 경기장 장벽이 전개됩니다!</div>
+
+    <div id="boss-hp-container">
+      <div style="color:#ffffff;font-family:'Jua';font-size:.95rem;margin-bottom:2px" id="boss-name">🕳️ 공허의 심연 군주</div>
+      <div id="boss-abilities-text" style="color:#d8c3ff;font-size:.74rem;margin-bottom:3px;text-align:center"></div>
+      <div class="bar-container" style="height:11px"><div id="boss-hp-bar" class="bar-fill-hp"></div></div>
+    </div>
+
+    <div id="joystick-zone" class="interactive"><div id="joystick-knob"></div></div>
+    <div id="ult-btn" class="interactive" onclick="useUltimate()">⚡</div>
+  </div>
+
+  <div id="title-screen" class="interactive">
+    <div class="dungeon-gate-frame">
+      <div class="dungeon-top-bar">
+        <div class="dungeon-gate-tag">
+          <span class="torch-flicker">🔥</span>
+          <span id="dungeon-gate-label">심연의 지하 던전 · 제단 입구</span>
+          <span class="torch-flicker">🔥</span>
+        </div>
+        <div class="dungeon-controls-cluster">
+          <div class="lang-switcher" role="group" aria-label="언어 선택 / Language">
+            <span class="font-scale-title" id="lang-switcher-label">🌐 언어</span>
+            <button type="button" class="lang-btn active" data-lang="ko" onclick="setUiLanguage('ko')">한국어</button>
+            <button type="button" class="lang-btn" data-lang="en" onclick="setUiLanguage('en')">English</button>
+          </div>
+          <div class="font-scale-switcher" role="group" aria-label="글씨 크기 조절">
+            <span class="font-scale-title" id="font-switcher-label">🔤 글씨 크기</span>
+            <button type="button" class="font-size-btn" data-font-size="small" onclick="setUiFontSize('small')">작은거</button>
+            <button type="button" class="font-size-btn active" data-font-size="medium" onclick="setUiFontSize('medium')">보통</button>
+            <button type="button" class="font-size-btn" data-font-size="large" onclick="setUiFontSize('large')">큰거</button>
+          </div>
+        </div>
+      </div>
+
+      <h1 class="game-title" id="main-game-title">공허 서바이버즈</h1>
+      <p class="subtitle" id="main-game-subtitle">🕯️ 봉인된 지하 던전 · 끝없는 공허 웨이브와 심연 군주를 막아라</p>
+
+      <div class="dungeon-divider"></div>
+
+      <div class="character-select-container">
+        <div class="char-card selected" onclick="selectChar(0)">
+          <div class="char-avatar">⚔️</div>
+          <div class="char-name" id="char0-name">흑연의 기사</div>
+          <div class="char-desc" id="char0-desc">체력: <b>160</b><br>고유무기: <b>대검</b></div>
+        </div>
+        <div class="char-card" onclick="selectChar(1)">
+          <div class="char-avatar">🪄</div>
+          <div class="char-name" id="char1-name">공허의 마법사</div>
+          <div class="char-desc" id="char1-desc">체력: <b>110</b><br>고유무기: <b>마법지팡이</b></div>
+        </div>
+        <div class="char-card" onclick="selectChar(2)">
+          <div class="char-avatar">🏹</div>
+          <div class="char-name" id="char2-name">엘프 궁수</div>
+          <div class="char-desc" id="char2-desc">체력: <b>120</b><br>고유무기: <b>3연사 활</b></div>
+        </div>
+        <div class="char-card" onclick="selectChar(4)">
+          <div class="char-avatar">🧛</div>
+          <div class="char-name" id="char4-name">공허의 뱀파이어</div>
+          <div class="char-desc" id="char4-desc">체력: <b>135</b><br>고유무기: <b>흡혈 부메랑 (1% 흡혈)</b></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin-bottom:8px">
+        <button type="button" class="audio-quick-btn" id="btn-open-char-skin" onclick="openCustomModal()">🎨 선택 캐릭터 외형 입히기</button>
+      </div>
+
+      <div class="rank-name-bar">
+        <label for="ranking-nickname-input" id="rank-name-label">🏅 탐험가 명패</label>
+        <input type="text" id="ranking-nickname-input" class="rank-name-input" maxlength="14" placeholder="랭킹에 기록할 이름" oninput="syncNicknameInputs(this.value)">
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center">
+        <button class="btn-main" id="btn-enter-dungeon" onclick="startGame()">⚔️ 던전 입장</button>
+        <button class="btn-main btn-secondary" id="btn-audio-settings" style="font-size:1.08rem;padding:9px 22px" onclick="toggleAudioModal()">🔊 소리 / BGM 조절</button>
+      </div>
+
+      <div class="ranking-card">
+        <div class="ranking-header">
+          <span id="ranking-board-title">🏆 던전 명예의 전당 TOP 10</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button type="button" class="audio-quick-btn" id="btn-refresh-ranking" onclick="fetchOnlineRankings()">🔄 새로고침</button>
+            <span class="online-badge" id="ranking-status-badge">ONLINE SYNC</span>
+          </div>
+        </div>
+        <div id="title-ranking-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="level-modal" class="modal-screen interactive">
+    <h2 class="modal-title" id="level-modal-title">✨ LEVEL UP</h2>
+    <div class="card-list" id="card-list"></div>
+  </div>
+
+  <div id="status-modal" class="modal-screen interactive">
+    <div class="info-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2 id="status-modal-title" style="font-family:'Jua';font-size:1.45rem;color:#e2d4ff">🎒 보유 장비 &amp; 진화 도감</h2>
+        <div style="display:flex;gap:8px">
+          <button id="btn-surrender" class="btn-main btn-danger" style="font-size:.88rem;padding:6px 13px;margin:0" onclick="openSurrenderConfirm()">🏳️ 포기하기</button>
+          <button id="btn-close-status" class="btn-main btn-secondary" style="font-size:.88rem;padding:6px 15px;margin:0" onclick="toggleStatusModal()">닫기 (Tab)</button>
+        </div>
+      </div>
+      <div>
+        <div id="status-equipped-title" class="info-section-title">⚔️ 현재 장착 무기 &amp; 스킬 &amp; 패시브 (최대 각 3개)</div>
+        <div class="equipped-grid" id="equipped-list"></div>
+      </div>
+      <div>
+        <div id="status-recipe-title" class="info-section-title">✨ 무기 진화 조합식 (무기 Lv.5 + 해당 패시브 Lv.5)</div>
+        <div class="recipe-list" id="recipe-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="audio-modal" class="modal-screen interactive" style="z-index:115">
+    <div class="info-box" style="max-width:490px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h2 id="audio-modal-title" style="font-family:'Jua';font-size:1.4rem;color:#e2d4ff">🔊 사운드 &amp; BGM 볼륨 조절</h2>
+        <button id="btn-close-audio" class="btn-main btn-secondary" style="font-size:.86rem;padding:5px 14px;margin:0" onclick="toggleAudioModal()">닫기</button>
+      </div>
+      <p id="audio-modal-desc" style="font-size:.82rem;color:#c8b8eb;line-height:1.5">
+        여러 적이나 투사체 소리가 동시에 겹쳐 음량이 커지거나 찌그러지는 현상을 줄이기 위해 <b>최대 동시 발음 제한</b>, <b>동일 소리 재발생 간격(쿨다운)</b>, <b>다중 발음 자동 감쇠</b> 및 <b>다이나믹 컴프레서</b>가 적용되어 있습니다.
+      </p>
+      <div class="mixer-panel">
+        <div class="mixer-row">
+          <span id="bgm-mixer-label" class="mixer-label">🎵 BGM 볼륨</span>
+          <input type="range" id="bgm-vol-slider" class="mixer-slider" min="0" max="100" step="1" oninput="setBgmVolume(this.value/100)">
+          <span class="mixer-val" id="bgm-vol-val">35%</span>
+          <button class="mixer-mute-btn" id="bgm-mute-btn" onclick="toggleBgmMute()">음소거</button>
+        </div>
+        <div id="bgm-mixer-hint" style="font-size:.75rem;color:#9d8ec4;padding-left:4px;margin-top:-4px">배경 멜로디의 크기만 따로 조절하거나 끕니다.</div>
+        <div class="mixer-row">
+          <span id="sfx-mixer-label" class="mixer-label">💥 효과음(SFX)</span>
+          <input type="range" id="sfx-vol-slider" class="mixer-slider" min="0" max="100" step="1" oninput="setSfxVolume(this.value/100)">
+          <span class="mixer-val" id="sfx-vol-val">70%</span>
+          <button class="mixer-mute-btn" id="sfx-mute-btn" onclick="toggleSfxMute()">음소거</button>
+        </div>
+        <div id="sfx-mixer-hint" style="font-size:.75rem;color:#9d8ec4;padding-left:4px;margin-top:-4px">공격, 스킬, 보석 획득, 룰렛 등 전투 효과음의 크기만 따로 조절하거나 끕니다.</div>
+        <div class="mixer-row">
+          <span id="master-mixer-label" class="mixer-label">🎚️ 마스터 볼륨</span>
+          <input type="range" id="master-vol-slider" class="mixer-slider" min="0" max="100" step="1" oninput="setMasterVolume(this.value/100)">
+          <span class="mixer-val" id="master-vol-val">85%</span>
+          <button class="mixer-mute-btn" id="master-mute-btn" onclick="toggleMasterMute()">전체음소거</button>
+        </div>
+        <div id="master-mixer-hint" style="font-size:.75rem;color:#9d8ec4;padding-left:4px;margin-top:-4px">BGM과 효과음을 포함한 전체 출력 음량을 조절하거나 한 번에 음소거합니다.</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span id="audio-save-note" style="font-size:.76rem;color:#b8a8de">💾 설정은 브라우저에 자동 저장되며, 플레이 중 열면 자동 일시정지됩니다.</span>
+        <button id="btn-reset-audio" class="btn-main btn-secondary" style="font-size:.82rem;padding:5px 12px;margin:0" onclick="resetAudioVolumes()">기본값 복원</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="surrender-confirm-modal" class="modal-screen interactive">
+    <div class="confirm-box">
+      <h3 id="surrender-title" style="font-family:'Jua';font-size:1.4rem;color:#ffffff">⚠️ 정말 포기하시겠습니까?</h3>
+      <p id="surrender-desc" style="font-size:.88rem;color:#d0c4f0;line-height:1.45">현재 기록이 랭킹에 반영되고<br>이번 공허 탐사가 종료됩니다.</p>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button id="btn-surrender-cancel" class="btn-main btn-secondary" style="font-size:.92rem;padding:8px 16px;margin:0;flex:1" onclick="closeSurrenderConfirm()">계속하기</button>
+        <button id="btn-surrender-confirm" class="btn-main btn-danger" style="font-size:.92rem;padding:8px 16px;margin:0;flex:1" onclick="confirmSurrender()">포기 확정</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="roulette-modal" class="interactive">
+    <div class="roulette-box">
+      <h2 id="roulette-title" style="font-family:'Jua';font-size:1.55rem;color:#e2d4ff">🎁 공허 코어 상자 획득!</h2>
+      <p id="roulette-subtitle" style="font-size:.82rem;color:#b8a8de;margin-top:4px">체력 완전 회복 + 전체 자석 발동 완료</p>
+      <div class="roulette-slot" id="roulette-slot-text"><div>🎲 룰렛 회전 중...</div></div>
+    </div>
+  </div>
+
+  <div id="gameover-modal" class="modal-screen interactive">
+    <h2 id="gameover-title" class="modal-title" style="color:#ffffff">☠️ GAME OVER</h2>
+    <p id="gameover-stats" style="font-size:1rem;color:#e2d4ff;margin-bottom:10px;text-align:center;line-height:1.5"></p>
+    <div class="rank-name-bar" style="margin-bottom:8px">
+      <label id="gameover-rank-label" for="gameover-nickname-input">🏅 랭킹 이름</label>
+      <input type="text" id="gameover-nickname-input" class="rank-name-input" maxlength="14" placeholder="랭킹 이름 수정" oninput="syncNicknameInputs(this.value)">
+    </div>
+    <button id="btn-apply-gameover-nick" class="btn-main btn-secondary" style="font-size:.88rem;padding:6px 16px;margin-bottom:10px" onclick="applyGameOverNickname()">이름 적용 및 순위 갱신</button>
+    <div class="ranking-card" style="margin:0 0 12px;max-height:160px">
+      <div class="ranking-header"><span id="gameover-ranking-title">🏆 온라인 랭킹 TOP 10</span></div>
+      <div id="gameover-ranking-body"></div>
+    </div>
+    <div>
+      <button id="btn-restart-same" class="btn-main" onclick="restartGameSameChar()">즉시 재시작</button>
+      <button id="btn-return-title" class="btn-main btn-secondary" onclick="returnToTitle()">캐릭터 다시 선택</button>
+    </div>
+  </div>
+
+  <div id="custom-modal" class="interactive modal-screen">
+    <div class="custom-box">
+      <h3 id="custom-modal-title" style="font-family:'Jua';font-size:1.25rem;color:#e2d4ff">캐릭터 외형 입히기</h3>
+      <select id="custom-job-select" class="custom-select" onchange="onSkinTargetJobChange(this.value)">
+        <option id="custom-job-opt-0" value="0">흑연의 기사 (HP: 160 / 고유무기: 대검)</option>
+        <option id="custom-job-opt-1" value="1">공허의 마법사 (HP: 110 / 고유무기: 마법지팡이)</option>
+        <option id="custom-job-opt-2" value="2">엘프 궁수 (HP: 120 / 고유무기: 활)</option>
+        <option id="custom-job-opt-4" value="4">공허의 뱀파이어 (HP: 135 / 고유무기: 흡혈 부메랑)</option>
+      </select>
+
+      <div class="custom-upload-grid">
+        <div class="custom-upload-card">
+          <span class="custom-upload-label" id="custom-photo-label">📷 내 사진 입히기</span>
+          <input type="file" id="custom-photo-input" accept="image/*" style="color:#d0c4f0;font-size:.7rem;width:100%" onchange="handleCustomImageUpload(event,'photo')">
+          <div id="custom-photo-preview" class="custom-preview-box">내 사진</div>
+          <button type="button" class="audio-quick-btn" id="btn-clear-photo" style="padding:2px 7px;font-size:.7rem" onclick="clearCustomImage('photo')">초기화</button>
+        </div>
+        <div class="custom-upload-card">
+          <span class="custom-upload-label" id="custom-sprite-label">🧙 캐릭터 스킨 입히기</span>
+          <input type="file" id="custom-file-input" accept="image/*" style="color:#d0c4f0;font-size:.7rem;width:100%" onchange="handleCustomImageUpload(event,'sprite')">
+          <div id="custom-preview" class="custom-preview-box">캐릭터</div>
+          <button type="button" class="audio-quick-btn" id="btn-clear-sprite" style="padding:2px 7px;font-size:.7rem" onclick="clearCustomImage('sprite')">초기화</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;width:100%">
+        <button type="button" id="btn-custom-confirm" class="btn-main" style="font-size:.88rem;padding:6px 0;flex:1" onclick="confirmCustomChar()">적용</button>
+        <button type="button" id="btn-custom-cancel" class="btn-main btn-secondary" style="font-size:.88rem;padding:6px 0;flex:1" onclick="closeCustomModal()">취소</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 6. CROSS-COMPUTER ONLINE RANKING SYSTEM (CLOUD FIRESTORE + SHARED ENDPOINTS)
+// ============================================================================
+const RANKING_STORAGE_KEY="void_survivors_rank_v2",NICKNAME_STORAGE_KEY="void_survivors_nick_v1",PLAYER_ID_STORAGE_KEY="void_survivors_player_id_v1",SHARED_BIN_ID_KEY="void_survivors_shared_bin_v1";
+const SHARED_RANKING_BOARD_KEY="void_survivors_global_leaderboard_v1";
+const CUSTOM_CHAR_STORAGE_KEY="void_survivors_char_skins_v2";
+// Shared public key-value endpoints so entries submitted on one machine are readable across other computers/browsers
+const KVDB_BUCKET="VoidSurvivorsGlobalRankV1";
+const KVDB_URL=`https://kvdb.io/${KVDB_BUCKET}/${SHARED_RANKING_BOARD_KEY}`;
+const SUPER_JSONBLOB_BASE="https://superjsonblob.com/api/jsonBlob";
+const DEFAULT_SHARED_BLOB_ID="void-survivors-global-rankings-v1";
+const NPOINT_BOARD_URL="https://api.npoint.io/4c8f2f5d9a1b3e7c6d20";
+const RESTFUL_API_BASE="https://api.restful-api.dev/objects";
+let ONLINE_RANKING_URL=KVDB_URL;
+
+let cloudDb=null;
+let cloudAuth=null;
+let cloudUser=null;
+let cloudReadyPromise=null;
+let cloudUnsubscribe=null;
+
+function ensureCloudRankingClient(){
+  if(cloudReadyPromise)return cloudReadyPromise;
+  cloudReadyPromise=(async()=>{
+    try{
+      if(typeof __firebase_config==="undefined"||!__firebase_config)return false;
+      const cfg=typeof __firebase_config==="string"?JSON.parse(__firebase_config):__firebase_config;
+      if(!cfg||!cfg.projectId)return false;
+      const appMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+      const authMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+      const fsMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+      const appId=typeof __app_id!=="undefined"&&__app_id?__app_id:"void-survivors-app";
+      const app=appMod.initializeApp(cfg);
+      cloudAuth=authMod.getAuth(app);
+      cloudDb=fsMod.getFirestore(app);
+      if(typeof __initial_auth_token!=="undefined"&&__initial_auth_token){
+        await authMod.signInWithCustomToken(cloudAuth,__initial_auth_token);
+      }else{
+        await authMod.signInAnonymously(cloudAuth);
+      }
+      cloudUser=cloudAuth.currentUser;
+      if(!cloudUser)return false;
+
+      const colRef=fsMod.collection(cloudDb,"artifacts",appId,"public","data","void_survivors_rankings");
+      if(!cloudUnsubscribe){
+        cloudUnsubscribe=fsMod.onSnapshot(
+          colRef,
+          snap=>{
+            const docs=[];
+            snap.forEach(d=>{
+              const data=d.data();
+              if(data&&typeof data==="object")docs.push(data);
+            });
+            if(docs.length){
+              onlineRankingsCache=mergeAndSortRankings(docs,loadLocalRankings());
+              saveLocalRankings(onlineRankingsCache);
+              setRankingBadge(currentUiLang==="en"?"🌐 ONLINE SYNCED":"🌐 온라인 랭킹 연동됨",true);
+              renderRankingTables();
+            }
+          },
+          ()=>{}
+        );
+      }
+      return true;
+    }catch{
+      return false;
+    }
+  })();
+  return cloudReadyPromise;
+}
+};
+
+function getActiveJobIndex(){
+  return [0,1,2,4].includes(selectedCharIndex)?selectedCharIndex:0;
+}
+
+function saveCustomCharProfile(){
+  try{
+    const serialized={};
+    [0,1,2,4].forEach(j=>{
+      const entry=charSkinsByJob[j]||{};
+      serialized[j]={
+        spriteData:entry.spriteData||"",
+        photoData:entry.photoData||""
+      };
+    });
+    localStorage.setItem(CUSTOM_CHAR_STORAGE_KEY,JSON.stringify(serialized));
+  }catch{}
+}
+
+function loadCustomCharProfile(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(CUSTOM_CHAR_STORAGE_KEY)||"null");
+    if(!raw||typeof raw!=="object")return;
+    [0,1,2,4].forEach(j=>{
+      const data=raw[j]||raw[String(j)];
+      if(!data||typeof data!=="object")return;
+      if(data.spriteData){
+        charSkinsByJob[j].spriteData=data.spriteData;
+        const img=new Image();
+        img.onload=()=>{
+          charSkinsByJob[j].sprite=img;
+          updateAllCharCardAvatars();
+        };
+        img.src=data.spriteData;
+      }
+      if(data.photoData){
+        charSkinsByJob[j].photoData=data.photoData;
+        const pImg=new Image();
+        pImg.onload=()=>{
+          charSkinsByJob[j].photo=pImg;
+          updateAllCharCardAvatars();
+        };
+        pImg.src=data.photoData;
+      }
+    });
+  }catch{}
+}
+
+function updateAllCharCardAvatars(){
+  const defaultIcons={0:"⚔️",1:"🪄",2:"🏹",4:"🧛"};
+  document.querySelectorAll(".char-card").forEach(card=>{
+    const oc=card.getAttribute("onclick")||"";
+    const m=oc.match(/selectChar\((\d+)\)/);
+    if(!m)return;
+    const job=Number(m[1]);
+    const avatarEl=card.querySelector(".char-avatar");
+    if(!avatarEl)return;
+    const sk=charSkinsByJob[job]||{};
+    if(sk.sprite&&sk.sprite.src){
+      avatarEl.innerHTML=`<img src="${sk.sprite.src}" alt="skin" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+    }else if(sk.photo&&sk.photo.src){
+      avatarEl.innerHTML=`<img src="${sk.photo.src}" alt="photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+    }else{
+      avatarEl.textContent=defaultIcons[job]||"⚔️";
+    }
+  });
+}
+
+function updateCustomCharCardUI(){
+  updateAllCharCardAvatars();
+}
+
+window.resetVoidRankings=async function resetVoidRankings(confirmToken){
+  if(confirmToken!=="RESET_RANKING"){
+    console.warn("[OWNER SCRIPT] 랭킹 초기화를 실행하려면 resetVoidRankings(\"RESET_RANKING\") 를 입력하세요.");
+    return false;
+  }
+  try{localStorage.removeItem(RANKING_STORAGE_KEY)}catch{}
+  onlineRankingsCache=[];
+  lastRunEntry=null;
+  try{
+    await fetch(KVDB_URL,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({updatedAt:Date.now(),rankings:[]})});
+  }catch{}
+  if(typeof renderRankingTables==="function")renderRankingTables();
+  console.log("[OWNER SCRIPT] 랭킹이 초기화되었습니다.");
+  return true;
+};
+window.addEventListener("keydown",function(e){
+  if(e.ctrlKey&&e.altKey&&e.shiftKey&&e.key&&e.key.toLowerCase()==="r"){
+    e.preventDefault();
+    if(window.confirm("[오너 전용] 공허 서바이버즈 랭킹을 완전히 초기화하시겠습니까?")){
+      window.resetVoidRankings("RESET_RANKING");
+    }
+  }
+});
+let onlineRankingsCache=[],lastRunEntry=null,bonusScorePoints=0;
+const getSavedNickname=()=>{try{return localStorage.getItem(NICKNAME_STORAGE_KEY)||""}catch{return""}};
+function getOrCreatePlayerId(){
+  try{
+    let pid=localStorage.getItem(PLAYER_ID_STORAGE_KEY);
+    if(!pid){
+      pid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():`p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,10)}`;
+      localStorage.setItem(PLAYER_ID_STORAGE_KEY,pid);
+    }
+    return pid;
+  }catch{return"guest_session_id"}
+}
+const CURRENT_PLAYER_ID=getOrCreatePlayerId();
+const normalizeNameKey=n=>String(n||"").trim().replace(/\s+/g," ").toLowerCase();
+function resolveUniqueNickname(rawName,playerId,existingList=[]){
+  const base=String(rawName||"").trim().replace(/\s+/g," ").slice(0,14)||(currentUiLang==="en"?"Explorer":"탐험가");
+  const takenByOthers=new Set(
+    (existingList||[])
+      .filter(it=>it&&it.playerId&&it.playerId!==playerId)
+      .map(it=>normalizeNameKey(it.name))
+      .filter(Boolean)
+  );
+  if(!takenByOthers.has(normalizeNameKey(base)))return base;
+  const suffix=`_${String(playerId).replace(/[^a-zA-Z0-9]/g,"").slice(-4).toUpperCase()||"ID"}`;
+  const trimmedBase=base.slice(0,Math.max(1,14-suffix.length));
+  let candidate=`${trimmedBase}${suffix}`,counter=2;
+  while(takenByOthers.has(normalizeNameKey(candidate))){
+    const tag=`~${counter++}`;
+    candidate=`${base.slice(0,Math.max(1,14-tag.length))}${tag}`;
+  }
+  return candidate;
+}
+const syncNicknameInputs=v=>{try{localStorage.setItem(NICKNAME_STORAGE_KEY,v)}catch{}const t=document.getElementById("ranking-nickname-input"),g=document.getElementById("gameover-nickname-input");if(t&&t.value!==v)t.value=v;if(g&&g.value!==v)g.value=v};
+const loadLocalRankings=()=>{try{const p=JSON.parse(localStorage.getItem(RANKING_STORAGE_KEY)||"[]");return Array.isArray(p)?p:[]}catch{return[]}};
+const saveLocalRankings=l=>{try{localStorage.setItem(RANKING_STORAGE_KEY,JSON.stringify((l||[]).slice(0,30)))}catch{}};
+const isBetterRun=(nextIt,prevIt)=>{
+  if(!prevIt)return true;
+  if((nextIt.score||0)!==(prevIt.score||0))return(nextIt.score||0)>(prevIt.score||0);
+  if((nextIt.time||0)!==(prevIt.time||0))return(nextIt.time||0)>(prevIt.time||0);
+  return(nextIt.kills||0)>(prevIt.kills||0);
+};
+function mergeAndSortRankings(a,b){
+  const raw=[...(a||[]),...(b||[])],byPlayer=new Map();
+  const legacyNameToPid=new Map();
+  for(const item of raw){
+    if(item&&item.playerId&&item.name){
+      const nk=normalizeNameKey(item.name);
+      if(nk&&!legacyNameToPid.has(nk))legacyNameToPid.set(nk,item.playerId);
+    }
+  }
+  for(const item of raw){
+    if(!item||typeof item!=="object")continue;
+    const nk=normalizeNameKey(item.name);
+    const pid=item.playerId||legacyNameToPid.get(nk)||`legacy_${nk||Math.random().toString(36).slice(2,8)}`;
+    if(nk&&!legacyNameToPid.has(nk))legacyNameToPid.set(nk,pid);
+    const entry={...item,playerId:pid},existing=byPlayer.get(pid);
+    if(!existing){byPlayer.set(pid,entry)}
+    else{
+      const best=isBetterRun(entry,existing)?entry:existing;
+      const latestName=(entry.updatedAt&&(!existing.updatedAt||entry.updatedAt>=existing.updatedAt))?entry.name:best.name;
+      byPlayer.set(pid,{...best,playerId:pid,name:latestName||best.name,updatedAt:Math.max(entry.updatedAt||0,existing.updatedAt||0)});
+    }
+  }
+  const sorted=Array.from(byPlayer.values()).sort((x,y)=>(y.score||0)-(x.score||0)||(y.time||0)-(x.time||0)||(y.kills||0)-(x.kills||0));
+  const finalized=[];
+  for(const item of sorted){
+    const uniqueName=resolveUniqueNickname(item.name,item.playerId,finalized);
+    finalized.push({...item,name:uniqueName});
+  }
+  return finalized.slice(0,10);
+}
+const escapeHtml=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const formatTimeSec=t=>`${String(Math.floor(t/60)).padStart(2,"0")}:${String(Math.floor(t%60)).padStart(2,"0")}`;
+
+function setRankingBadge(text,isLive=false){
+  const b=document.getElementById("ranking-status-badge");
+  if(!b)return;
+  b.innerText=text;
+  b.style.borderColor=isLive?"#6ee7b7":"#d8c3ff";
+  b.style.color=isLive?"#d1fae5":"#f5f3ff";
+}
+
+async function fetchFromRemoteStores(){
+  let remoteList=[];
+
+  // 0) Try Cloud Firestore public collection if environment config is available
+  try{
+    const hasCloud=await ensureCloudRankingClient();
+    if(hasCloud&&cloudDb&&cloudUser){
+      const fsMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+      const appId=typeof __app_id!=="undefined"&&__app_id?__app_id:"void-survivors-app";
+      const colRef=fsMod.collection(cloudDb,"artifacts",appId,"public","data","void_survivors_rankings");
+      const snap=await fsMod.getDocs(colRef);
+      const fsItems=[];
+      snap.forEach(d=>{
+        const data=d.data();
+        if(data&&typeof data==="object")fsItems.push(data);
+      });
+      if(fsItems.length){
+        return {ok:true,list:fsItems,source:"FIRESTORE"};
+      }
+    }
+  }catch{}
+
+  // 1) Try primary shared KV endpoint
+  try{
+    const controller=new AbortController();
+    const tid=setTimeout(()=>controller.abort(),4500);
+    const res=await fetch(KVDB_URL,{method:"GET",cache:"no-store",signal:controller.signal});
+    clearTimeout(tid);
+    if(res.ok){
+      const parsed=await res.json();
+      if(Array.isArray(parsed))remoteList=parsed;
+      else if(parsed&&Array.isArray(parsed.rankings))remoteList=parsed.rankings;
+      return {ok:true,list:remoteList,source:"KVDB"};
+    }
+  }catch{}
+
+  // 2) Fallback shared JSON blob endpoint if available
+  try{
+    let blobId="";
+    try{blobId=localStorage.getItem(SHARED_BIN_ID_KEY)||""}catch{}
+    const targetId=blobId||DEFAULT_SHARED_BLOB_ID;
+    const res=await fetch(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(targetId)}`,{method:"GET",cache:"no-store"});
+    if(res.ok){
+      const parsed=await res.json();
+      if(Array.isArray(parsed))remoteList=parsed;
+      else if(parsed&&Array.isArray(parsed.rankings))remoteList=parsed.rankings;
+      return {ok:true,list:remoteList,source:"JSONBLOB"};
+    }
+  }catch{}
+
+  // 3) Secondary public JSON store (restful-api.dev)
+  try{
+    const res=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{method:"GET",cache:"no-store"});
+    if(res.ok){
+      const arr=await res.json();
+      if(Array.isArray(arr)&&arr.length){
+        const latest=arr[arr.length-1];
+        if(latest?.data&&Array.isArray(latest.data.rankings)){
+          return {ok:true,list:latest.data.rankings,source:"RESTFUL_API"};
+        }
+      }
+    }
+  }catch{}
+
+  return {ok:false,list:[],source:"LOCAL"};
+}
+
+async function pushToRemoteStores(mergedList){
+  const payload={updatedAt:Date.now(),rankings:mergedList.slice(0,15)};
+  let synced=false;
+
+  // 0) Save top rankings to Cloud Firestore when available
+  try{
+    const hasCloud=await ensureCloudRankingClient();
+    if(hasCloud&&cloudDb&&cloudUser){
+      const fsMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+      const appId=typeof __app_id!=="undefined"&&__app_id?__app_id:"void-survivors-app";
+      for(const item of mergedList.slice(0,10)){
+        const docKey=String(item.playerId||`p_${Math.random().toString(36).slice(2,10)}`).replace(/[^a-zA-Z0-9_-]/g,"_");
+        const docRef=fsMod.doc(cloudDb,"artifacts",appId,"public","data","void_survivors_rankings",docKey);
+        await fsMod.setDoc(docRef,{
+          playerId:String(item.playerId||docKey),
+          name:String(item.name||"탐험가"),
+          job:String(item.job||"기사"),
+          wave:Number(item.wave||1),
+          time:Number(item.time||0),
+          kills:Number(item.kills||0),
+          score:Number(item.score||0),
+          updatedAt:Number(item.updatedAt||Date.now())
+        },{merge:true});
+      }
+      synced=true;
+    }
+  }catch{}
+
+  try{
+    const controller=new AbortController();
+    const tid=setTimeout(()=>controller.abort(),5000);
+    const res=await fetch(KVDB_URL,{
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload),
+      signal:controller.signal
+    });
+    clearTimeout(tid);
+    if(res.ok)synced=true;
+  }catch{}
+
+  try{
+    let blobId="";
+    try{blobId=localStorage.getItem(SHARED_BIN_ID_KEY)||""}catch{}
+    if(blobId){
+      const rPut=await fetch(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(blobId)}`,{
+        method:"PUT",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(payload)
+      });
+      if(rPut.ok)synced=true;
+    }else{
+      const rPost=await fetch(SUPER_JSONBLOB_BASE,{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(payload)
+      });
+      if(rPost.ok){
+        const created=await rPost.json().catch(()=>null);
+        const loc=rPost.headers.get("Location")||"";
+        const newId=created?.id||(loc.split("/").pop()||"");
+        if(newId){
+          try{localStorage.setItem(SHARED_BIN_ID_KEY,newId)}catch{}
+          synced=true;
+        }
+      }
+    }
+  }catch{}
+
+  // Also sync to restful-api.dev so cross-device clients can retrieve shared rankings even when KV/Blob endpoints block writes
+  try{
+    const rList=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{method:"GET",cache:"no-store"});
+    const existingArr=rList.ok?await rList.json().catch(()=>[]):[];
+    const existingObj=Array.isArray(existingArr)&&existingArr.length?existingArr[existingArr.length-1]:null;
+    if(existingObj&&existingObj.id){
+      const rUpd=await fetch(`${RESTFUL_API_BASE}/${encodeURIComponent(existingObj.id)}`,{
+        method:"PUT",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:SHARED_RANKING_BOARD_KEY,data:payload})
+      });
+      if(rUpd.ok)synced=true;
+    }else{
+      const rCreate=await fetch(RESTFUL_API_BASE,{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:SHARED_RANKING_BOARD_KEY,data:payload})
+      });
+      if(rCreate.ok)synced=true;
+    }
+  }catch{}
+
+  return synced;
+}
+
+async function fetchOnlineRankings(){
+  const local=loadLocalRankings();
+  const remote=await fetchFromRemoteStores();
+  if(remote.ok){
+    onlineRankingsCache=mergeAndSortRankings(remote.list,local);
+    saveLocalRankings(onlineRankingsCache);
+    setRankingBadge(currentUiLang==="en"?"🌐 ONLINE SYNCED":"🌐 온라인 랭킹 연동됨",true);
+  }else{
+    onlineRankingsCache=mergeAndSortRankings(local,[]);
+    setRankingBadge(currentUiLang==="en"?"⚡ LOCAL CACHE":"⚡ 로컬 캐시 (오프라인)",false);
+  }
+  renderRankingTables();
+}
+
+async function submitRankingEntry(entry){
+  const pid=entry.playerId||CURRENT_PLAYER_ID;
+  const remoteBefore=await fetchFromRemoteStores();
+  const combined=[...loadLocalRankings(),...onlineRankingsCache,...(remoteBefore.ok?remoteBefore.list:[])];
+  const uniqueName=resolveUniqueNickname(entry.name,pid,combined);
+  const normalized={...entry,playerId:pid,name:uniqueName,updatedAt:Date.now()};
+  lastRunEntry={...normalized};
+  syncNicknameInputs(uniqueName);
+  const merged=mergeAndSortRankings(combined,[normalized]);
+  saveLocalRankings(merged);
+  onlineRankingsCache=merged;
+  renderRankingTables();
+
+  const ok=await pushToRemoteStores(merged);
+  if(ok){
+    const after=await fetchFromRemoteStores();
+    if(after.ok){
+      onlineRankingsCache=mergeAndSortRankings(after.list,merged);
+      saveLocalRankings(onlineRankingsCache);
+      renderRankingTables();
+    }
+    setRankingBadge(currentUiLang==="en"?"🌐 ONLINE SYNCED":"🌐 온라인 랭킹 연동됨",true);
+  }else{
+    setRankingBadge(currentUiLang==="en"?"⚡ SAVED LOCALLY":"⚡ 로컬 저장됨",false);
+  }
+}
+
+function applyGameOverNickname(){
+  const g=document.getElementById("gameover-nickname-input"),typed=(g?g.value:"").trim();
+  const names=getLocalizedCharNames(),rawName=typed||names[selectedCharIndex]||(currentUiLang==="en"?"Custom Hero":"커스텀 캐릭터");
+  const combined=[...loadLocalRankings(),...onlineRankingsCache];
+  const finalName=resolveUniqueNickname(rawName,CURRENT_PLAYER_ID,combined);
+  syncNicknameInputs(finalName);
+  const updateSelf=list=>(list||[]).map(it=>it&&it.playerId===CURRENT_PLAYER_ID?{...it,name:finalName,updatedAt:Date.now()}:it);
+  const uLocal=updateSelf(loadLocalRankings()),uCache=updateSelf(onlineRankingsCache);
+  saveLocalRankings(uLocal);
+  onlineRankingsCache=mergeAndSortRankings(uCache,uLocal);
+  if(lastRunEntry){submitRankingEntry({...lastRunEntry,playerId:CURRENT_PLAYER_ID,name:finalName})}
+  else{pushToRemoteStores(onlineRankingsCache).then(()=>renderRankingTables())}
+}
+function formatJobLabel(job){
+  if(currentUiLang!=="en")return job||"기사";
+  const map={"기사":"Knight","마법사":"Mage","궁수":"Archer","공허의 뱀파이어":"Void Vampire","Knight":"Knight","Mage":"Mage","Archer":"Archer","Void Vampire":"Void Vampire"};
+  return map[job]||job||"Knight";
+}
+function renderRankingTables(){
+  const list=onlineRankingsCache.length?onlineRankingsCache:loadLocalRankings();
+  const isEn=currentUiLang==="en";
+  const emptyMsg=isEn?"No records registered yet.":"아직 등록된 기록이 없습니다.";
+  const headers=isEn?["Rank","Name","Class","Wave","Time","Kills","Score"]:["순위","이름","직업","웨이브","시간","처치","점수"];
+  const meTag=isEn?"(You)":"(나)";
+  const html=!list.length?`<div style="text-align:center;color:#9d8ec4;padding:10px 0;font-size:.82rem">${emptyMsg}</div>`:`<table class="ranking-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${list.slice(0,10).map((it,i)=>{const c=i===0?"rank-1":i===1?"rank-2":i===2?"rank-3":"",m=i===0?"🥇":i===1?"🥈":i===2?"🥉":(isEn?`#${i+1}`:`${i+1}위`);const me=it.playerId===CURRENT_PLAYER_ID?` <span style="font-size:.7rem;color:#c79bff">${meTag}</span>`:``;return`<tr class="${c}"><td>${m}</td><td>${escapeHtml(it.name)}${me}</td><td>${escapeHtml(formatJobLabel(it.job))}</td><td>W${it.wave||1}</td><td>${formatTimeSec(it.time)}</td><td>${it.kills}</td><td>${Number(it.score||0).toLocaleString()}</td></tr>`}).join("")}</tbody></table>`;
+  ["title-ranking-body","gameover-ranking-body"].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=html});
+}
+
+// ============================================================================
+// AUDIO ENGINE & MIXER
+// ============================================================================
+const AUDIO_PREF_KEY="void_survivors_audio_v1";
+const DEFAULT_AUDIO_PREF={master:.85,bgm:.35,sfx:.70,masterMuted:false,bgmMuted:false,sfxMuted:false};
+function loadAudioPref(){
+  try{const raw=JSON.parse(localStorage.getItem(AUDIO_PREF_KEY)||"{}");return{...DEFAULT_AUDIO_PREF,...raw}}
+  catch{return{...DEFAULT_AUDIO_PREF}}
+}
+function saveAudioPref(p){try{localStorage.setItem(AUDIO_PREF_KEY,JSON.stringify(p))}catch{}}
+
+class SoundEngine{
+  constructor(){
+    this.ctx=null;this.masterGain=null;this.bgmGain=null;this.sfxGain=null;this.compressor=null;this.bgmTimer=null;
+    this.pref=loadAudioPref();this.activeVoices=0;this.maxVoices=12;this.lastPlayedAt=Object.create(null);
+    this.channelLastAt={slash:0,fireball:0,arrow:0,boomerang:0,gem:0,heal:0,magnet:0,ult:0,boss:0,roulette:0,blackhole:0,lightning:0,pulse:0,bgm:0};
+  }
+  init(){
+    if(!this.ctx){
+      const AC=window.AudioContext||window.webkitAudioContext;
+      this.ctx=new AC();
+      this.compressor=this.ctx.createDynamicsCompressor();
+      this.compressor.threshold.setValueAtTime(-16,this.ctx.currentTime);
+      this.compressor.knee.setValueAtTime(18,this.ctx.currentTime);
+      this.compressor.ratio.setValueAtTime(8,this.ctx.currentTime);
+      this.compressor.attack.setValueAtTime(0.004,this.ctx.currentTime);
+      this.compressor.release.setValueAtTime(0.14,this.ctx.currentTime);
+
+      this.masterGain=this.ctx.createGain();this.bgmGain=this.ctx.createGain();this.sfxGain=this.ctx.createGain();
+      this.bgmGain.connect(this.compressor);this.sfxGain.connect(this.compressor);
+      this.compressor.connect(this.masterGain);this.masterGain.connect(this.ctx.destination);
+      this.applyGainValues();this.startBGM();
+    }
+    if(this.ctx.state==="suspended")this.ctx.resume().catch(()=>{});
+  }
+  applyGainValues(){
+    if(!this.ctx||!this.masterGain||!this.bgmGain||!this.sfxGain)return;
+    const now=this.ctx.currentTime;
+    const m=this.pref.masterMuted?0:Math.max(0,Math.min(1,this.pref.master));
+    const b=this.pref.bgmMuted?0:Math.max(0,Math.min(1,this.pref.bgm));
+    const s=this.pref.sfxMuted?0:Math.max(0,Math.min(1,this.pref.sfx));
+    this.masterGain.gain.setTargetAtTime(m,now,0.02);
+    this.bgmGain.gain.setTargetAtTime(b,now,0.02);
+    this.sfxGain.gain.setTargetAtTime(s,now,0.02);
+  }
+  playTone(f,t,d,v=.08,channel="sfx",minGapMs=55){
+    if(!this.ctx)return;
+    if(channel==="bgm"&&(this.pref.bgmMuted||this.pref.bgm<=0))return;
+    if(channel==="sfx"&&(this.pref.sfxMuted||this.pref.sfx<=0))return;
+    if(this.pref.masterMuted||this.pref.master<=0)return;
+    if(this.ctx.state==="suspended")this.ctx.resume().catch(()=>{});
+    const nowMs=performance.now(),key=`${channel}:${t}:${Math.round(f)}`;
+    if(minGapMs>0&&(nowMs-(this.lastPlayedAt[key]||0))<minGapMs)return;
+    if(this.activeVoices>=this.maxVoices)return;
+    this.lastPlayedAt[key]=nowMs;this.activeVoices++;
+    try{
+      const now=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+      const polyScale=1/Math.sqrt(1+Math.max(0,this.activeVoices-1)*0.65);
+      const safePeak=Math.max(0.0005,v*polyScale);
+      o.type=t;o.frequency.setValueAtTime(f,now);
+      g.gain.setValueAtTime(0.0001,now);
+      g.gain.linearRampToValueAtTime(safePeak,now+0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+Math.max(0.03,d));
+      o.connect(g);g.connect(channel==="bgm"?this.bgmGain:this.sfxGain);
+      o.onended=()=>{this.activeVoices=Math.max(0,this.activeVoices-1);try{o.disconnect();g.disconnect()}catch{}};
+      o.start(now);o.stop(now+Math.max(0.035,d+0.01));
+    }catch{this.activeVoices=Math.max(0,this.activeVoices-1)}
+  }
+  playSFX(t){
+    const map={
+      slash:[190,"sawtooth",.11,.13,75],fireball:[105,"square",.20,.15,95],arrow:[680,"sine",.075,.09,55],
+      boomerang:[420,"triangle",.11,.10,75],gem:[880,"sine",.075,.055,65],heal:[520,"triangle",.24,.15,150],
+      magnet:[1020,"sine",.30,.15,150],ult:[130,"sawtooth",.45,.20,180],boss:[75,"square",.65,.24,250],
+      roulette:[740,"sine",.065,.11,50],blackhole:[85,"sine",.35,.15,120],lightning:[920,"sawtooth",.10,.12,75],pulse:[140,"triangle",.18,.12,110]
+    };
+    const cfg=map[t];if(!cfg)return;
+    const nowMs=performance.now(),minGap=cfg[4]||65;
+    if(nowMs-(this.channelLastAt[t]||0)<minGap)return;
+    this.channelLastAt[t]=nowMs;
+    this.playTone(cfg[0],cfg[1],cfg[2],cfg[3],"sfx",45);
+  }
+  startBGM(){
+    if(this.bgmTimer)return;
+    const notes=[146.8,164.8,174.6,196,220,233,261.6];let idx=0;
+    this.bgmTimer=setInterval(()=>{
+      if(gameState==="PLAYING"||gameState==="TITLE"){
+        const vol=gameState==="TITLE"?0.055:0.065;
+        this.playTone(notes[idx%notes.length],"triangle",.24,vol,"bgm",180);
+        idx=(idx+1+(Math.random()*2|0))%notes.length;
+      }
+    },290);
+  }
+}
+const audio=new SoundEngine();
+
+function syncAudioMixerUI(){
+  const p=audio.pref,isEn=currentUiLang==="en";
+  const setPair=(sliderId,valId,btnId,val,muted,muteLabel=isEn?"Mute":"음소거",unmuteLabel=isEn?"Unmute":"해제")=>{
+    const sl=document.getElementById(sliderId),vl=document.getElementById(valId),bt=document.getElementById(btnId);
+    const pct=Math.round(val*100);
+    if(sl)sl.value=pct;
+    if(vl)vl.innerText=muted?`${pct}% (OFF)`:`${pct}%`;
+    if(bt){bt.classList.toggle("muted",!!muted);bt.innerText=muted?unmuteLabel:muteLabel}
+  };
+  setPair("bgm-vol-slider","bgm-vol-val","bgm-mute-btn",p.bgm,p.bgmMuted);
+  setPair("sfx-vol-slider","sfx-vol-val","sfx-mute-btn",p.sfx,p.sfxMuted);
+  setPair("master-vol-slider","master-vol-val","master-mute-btn",p.master,p.masterMuted,isEn?"Mute All":"전체음소거",isEn?"Unmute All":"전체해제");
+  const hudBtn=document.getElementById("hud-audio-btn");
+  if(hudBtn){
+    const allOff=p.masterMuted||(p.bgmMuted&&p.sfxMuted);
+    hudBtn.innerText=allOff?(isEn?"🔇 Muted":"🔇 소리 꺼짐"):(isEn?"🔊 Audio":"🔊 소리 설정");
+  }
+}
+function setBgmVolume(v){audio.init();audio.pref.bgm=Math.max(0,Math.min(1,v));if(v>0)audio.pref.bgmMuted=false;saveAudioPref(audio.pref);audio.applyGainValues();syncAudioMixerUI()}
+function setSfxVolume(v){audio.init();audio.pref.sfx=Math.max(0,Math.min(1,v));if(v>0)audio.pref.sfxMuted=false;saveAudioPref(audio.pref);audio.applyGainValues();syncAudioMixerUI()}
+function setMasterVolume(v){audio.init();audio.pref.master=Math.max(0,Math.min(1,v));if(v>0)audio.pref.masterMuted=false;saveAudioPref(audio.pref);audio.applyGainValues();syncAudioMixerUI()}
+function toggleBgmMute(){audio.init();audio.pref.bgmMuted=!audio.pref.bgmMuted;saveAudioPref(audio.pref);audio.applyGainValues();syncAudioMixerUI()}
+function toggleSfxMute(){audio.init();audio.pref.sfxMuted=!audio.pref.sfxMuted;saveAudioPref(audio.pref);audio.applyGainValues();syncAudioMixerUI()}
+function toggleMasterMute(){audio.init();audio.pref.masterMuted=!audio.pref.masterMuted;saveAudioPref(audio.pref);audio.applyGainValues();syncAudioMixerUI()}
+function resetAudioVolumes(){audio.init();audio.pref={...DEFAULT_AUDIO_PREF};saveAudioPref(audio.pref);audio.applyGainValues();syncAudioMixerUI();audio.playSFX("gem")}
+
+let stateBeforeAudioModal=null;
+function toggleAudioModal(){
+  audio.init();syncAudioMixerUI();
+  const m=document.getElementById("audio-modal");if(!m)return;
+  if(m.style.display==="flex"){
+    m.style.display="none";
+    if(stateBeforeAudioModal&&gameState==="PAUSED")gameState=stateBeforeAudioModal;
+    stateBeforeAudioModal=null;
+  }else{
+    if(gameState==="PLAYING"||gameState==="PAUSED"||gameState==="LEVEL_UP"){
+      stateBeforeAudioModal=gameState==="PAUSED"?"PLAYING":gameState;
+      gameState="PAUSED";
+    }
+    m.style.display="flex";
+  }
+}
+
+const canvas=document.getElementById("gameCanvas");
+const ctx=canvas.getContext("2d");
+let viewScale=1;
+function resizeCanvas(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=window.innerWidth||800;
+  const h=window.innerHeight||600;
+  canvas.width=Math.floor(w*dpr);
+  canvas.height=Math.floor(h*dpr);
+  canvas.style.width=w+"px";
+  canvas.style.height=h+"px";
+  viewScale=dpr*Math.max(0.75,Math.min(1.25,Math.min(w/1024,h/720)));
+}
+window.addEventListener("resize",resizeCanvas);
+resizeCanvas();
+
+let gameState="TITLE";
+let selectedCharIndex=0;
+let customJobIndex=0;
+let customImageObj=null;
+let customPhotoObj=null;
+let gameTime=0;
+let waveNumber=1;
+let waveBannerTimer=0;
+let bossWarningTimer=0;
+let killCount=0;
+let lastFrameTime=performance.now();
+let animRequestId=null;
+let knightUltBlackoutTimer=0;
+let knightUltBlackoutMax=0;
+let knightUltBladeSpawnTimer=0;
+let knightUltSlashes=[];
+let timeSlowTimer=0;
+let vampireUltHitsRemaining=0;
+let vampireUltHitTimer=0;
+let vampireUltPulseInterval=0.22;
+let vampireUltZone={x:0,y:0,radius:310,attachedToPlayer:true};
+let bossArenaBarrier=null;
+
+function setRouletteModalVisible(show){
+  const m=document.getElementById("roulette-modal");
+  if(m)m.style.display=show?"flex":"none";
+}
+
+const ALL_WEAPONS=[
+  {id:"sword",name:"대검",icon:"⚔️",dmg:36,cd:0.85,uniqueJob:0,desc:"전방에 예리한 초승달 검기를 날려 적을 베어냅니다."},
+  {id:"wand",name:"마법지팡이",icon:"🪄",dmg:48,cd:1.05,uniqueJob:1,desc:"응축된 공허 마력구를 발사해 착탄 지점에 폭발을 일으킵니다."},
+  {id:"bow",name:"3연사 활",icon:"🏹",dmg:28,cd:0.78,uniqueJob:2,desc:"관통력이 뛰어난 화살 3발을 부채꼴로 연속 발사합니다."},
+  {id:"vampire_boomerang",name:"흡혈 부메랑",icon:"🩸",dmg:34,cd:0.95,uniqueJob:4,desc:"회전하며 날아가 돌아오는 흡혈 부메랑으로 피해량의 1%를 회복합니다."},
+  {id:"pool",name:"성수 장판",icon:"🌊",dmg:22,cd:2.4,uniqueJob:null,desc:"주기적으로 솟구치는 가시 파동을 일으키는 장판을 생성합니다."},
+  {id:"boomerang",name:"공허 부메랑",icon:"🪃",dmg:32,cd:1.15,uniqueJob:null,desc:"적을 관통하며 날아갔다 되돌아오는 회전 칼날을 던집니다."},
+  {id:"dagger",name:"그림자 단검",icon:"🗡️",dmg:24,cd:0.62,uniqueJob:null,desc:"잔상을 남기며 빠른 속도로 단검을 투척합니다."},
+  {id:"axe",name:"전투 도끼",icon:"🪓",dmg:56,cd:1.35,uniqueJob:null,desc:"양손에 든 거대 도끼를 내리쳐 넓은 범위를 강타합니다."},
+  {id:"crystal",name:"차원 수정",icon:"🔮",dmg:26,cd:2.6,uniqueJob:null,desc:"주변을 공전하며 다가오는 적들을 분쇄하는 수정 구체를 소환합니다."}
+];
+
+const EVOLVED_WEAPONS=[
+  {id:"evo_sword",name:"파멸의 엑스칼리버",icon:"⚡",dmg:95,cd:0.65,lvl:6,req:"sword",reqP:"p_atk",desc:"360도 전방위로 치명적인 초승달 검기 폭풍을 일으킵니다!"},
+  {id:"evo_wand",name:"초신성 지팡이",icon:"☄️",dmg:125,cd:0.82,lvl:6,req:"wand",reqP:"p_speed",desc:"초거대 심연 폭발을 일으켜 광범위한 적을 쓸어버립니다!"},
+  {id:"evo_bow",name:"질풍의 폭풍궁",icon:"🌪️",dmg:64,cd:0.55,lvl:6,req:"bow",reqP:"p_crit",desc:"5갈래 초고속 관통 질풍 화살을 난사합니다!"},
+  {id:"evo_vampire_boomerang",name:"선혈 흡취 차크람",icon:"🧛",dmg:78,cd:0.7,lvl:6,req:"vampire_boomerang",reqP:"p_hp",desc:"쌍둥이 흡혈 차크람이 적을 난도질하며 피해량의 1%를 흡혈합니다!"},
+  {id:"evo_pool",name:"심판의 용암 지대",icon:"🔥",dmg:52,cd:1.9,lvl:6,req:"pool",reqP:"p_armor",desc:"거대한 리듬 파동 장판을 전개해 적을 짓누릅니다!"},
+  {id:"evo_boomerang",name:"쌍둥이 폭풍 차크람",icon:"🌀",dmg:68,cd:0.85,lvl:6,req:"boomerang",reqP:"p_mspeed",desc:"교차 회전하는 두 개의 공허 차크람이 모든 것을 베어냅니다!"},
+  {id:"evo_dagger",name:"암살자의 눈물",icon:"✨",dmg:48,cd:0.42,lvl:6,req:"dagger",reqP:"p_crit",desc:"사방으로 환영 단검 세례를 퍼붓습니다!"},
+  {id:"evo_axe",name:"광전사의 분노",icon:"💢",dmg:118,cd:1.05,lvl:6,req:"axe",reqP:"p_atk",desc:"파괴적인 쌍도끼 충격파 강타를 연달아 퍼붓습니다!"},
+  {id:"evo_crystal",name:"천체 궤도구",icon:"🌌",dmg:58,cd:2.0,lvl:6,req:"crystal",reqP:"p_exp",desc:"고속 공전하는 빛의 구체가 접근하는 적을 소멸시킵니다!"}
+];
+
+const ALL_SKILLS=[
+  {id:"skill_shield",name:"파동 방패",icon:"🛡️",type:"skill",dmg:28,cd:1.3,desc:"주변에 주기적인 충격파를 방출해 접근하는 적에게 피해를 줍니다."},
+  {id:"skill_blackhole",name:"블랙홀",icon:"🕳️",type:"skill",dmg:32,cd:5.5,desc:"회전하는 특이점을 생성해 적들을 끌어당기고 분쇄합니다."},
+  {id:"skill_lightning",name:"연쇄 번개",icon:"⚡",type:"skill",dmg:46,cd:2.2,desc:"고전압 푸른 번개를 내리쳐 대상들 사이로 연쇄 피해를 입힙니다."}
+];
+
+const ALL_PASSIVES=[
+  {id:"p_atk",name:"공격력 강화",icon:"⚔️",desc:"모든 공격 피해량이 레벨당 20% 증가합니다."},
+  {id:"p_speed",name:"쿨타임 감소",icon:"⏱️",desc:"모든 무기와 스킬의 재사용 대기시간이 레벨당 15% 감소합니다."},
+  {id:"p_mspeed",name:"이동 속도",icon:"👟",desc:"이동 속도가 레벨당 15% 증가합니다."},
+  {id:"p_hp",name:"최대 체력",icon:"❤️",desc:"최대 체력이 30 증가하고 체력을 회복합니다."},
+  {id:"p_exp",name:"경험치 획득",icon:"💎",desc:"보석에서 얻는 경험치 획득량이 20% 증가합니다."},
+  {id:"p_armor",name:"방어력",icon:"🛡️",desc:"적에게 받는 피해량이 15% 감소합니다."},
+  {id:"p_crit",name:"치명타 확률",icon:"🎯",desc:"공격 시 2배 치명타 피해를 입힐 확률을 부여합니다."}
+];
+
+const player={x:0,y:0,radius:18,speed:3.1,hp:160,maxHp:160,exp:0,maxExp:10,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
+
+const keys={};
+window.addEventListener("keydown",e=>{audio.init();keys[e.key.toLowerCase()]=true;if(e.code==="Space")useUltimate();if(e.code==="Tab"){e.preventDefault();toggleStatusModal()}});
+window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+let touchActive=false,joyOrigin={x:0,y:0},joyMove={x:0,y:0};
+const joyZone=document.getElementById("joystick-zone");
+window.addEventListener("touchstart",e=>{
+  audio.init();if(gameState!=="PLAYING")return;
+  if(e.target.closest(".interactive")&&e.target!==canvas)return;
+  const t=e.touches[0];touchActive=true;joyOrigin={x:t.clientX,y:t.clientY};joyMove={x:0,y:0};
+  joyZone.style.display="block";joyZone.style.left=Math.max(10,Math.min(window.innerWidth-126,t.clientX-58))+"px";joyZone.style.top=Math.max(10,Math.min(window.innerHeight-126,t.clientY-58))+"px";
+  document.getElementById("joystick-knob").style.transform="translate(0px,0px)";
+},{passive:true});
+window.addEventListener("touchmove",e=>{
+  if(!touchActive)return;const t=e.touches[0],dx=t.clientX-joyOrigin.x,dy=t.clientY-joyOrigin.y,dist=Math.hypot(dx,dy);
+  if(dist>0){joyMove.x=(dx/dist)*Math.min(dist,45)/45;joyMove.y=(dy/dist)*Math.min(dist,45)/45}
+  document.getElementById("joystick-knob").style.transform=`translate(${joyMove.x*34}px,${joyMove.y*34}px)`;
+},{passive:true});
+window.addEventListener("touchend",()=>{touchActive=false;joyMove={x:0,y:0};joyZone.style.display="none"});
+
+// ============================================================================
+// 3. 30 DISTINCT MONSTER TYPES + WAVE VARIETY PACING (+1 TYPE PER WAVE FROM 1-2)
+// ============================================================================
+const VOID_ENEMY_TYPES=[
+  {kind:"arms",name:"공허의 팔짱 망령",hp:42,speed:1.35,radius:16,exp:1,minWave:1,color:"#1b0f33",accent:"#9b5de5"},
+  {kind:"spider",name:"공허의 다리 거미",hp:32,speed:1.85,radius:14,exp:2,minWave:1,color:"#1f1238",accent:"#b892ff"},
+  {kind:"wing",name:"공허의 날개 익룡",hp:62,speed:2.25,radius:15,exp:4,minWave:1,color:"#3a1d6e",accent:"#ffffff"},
+  {kind:"golem",name:"공허의 암석 골렘",hp:380,speed:0.8,radius:32,exp:22,minWave:1,color:"#2d1c4d",accent:"#e2d4ff"},
+  {kind:"wisp",name:"심연의 원혼 불꽃",hp:28,speed:2.1,radius:13,exp:2,minWave:1,color:"#220e3d",accent:"#e879f9"},
+  {kind:"stalker",name:"그림자 추적자",hp:54,speed:2.35,radius:15,exp:3,minWave:1,color:"#140d24",accent:"#a855f7"},
+  {kind:"slime",name:"공허 점액 슬라임",hp:78,speed:1.15,radius:19,exp:3,minWave:1,color:"#1f1638",accent:"#c084fc"},
+  {kind:"skull",name:"해골 공허 파수꾼",hp:68,speed:1.65,radius:16,exp:3,minWave:1,color:"#1e1530",accent:"#f3e8ff"},
+  {kind:"bat",name:"어둠 박쥐 군단",hp:30,speed:2.55,radius:12,exp:2,minWave:1,color:"#261142",accent:"#d8b4fe"},
+  {kind:"cultist",name:"공허의 광신도",hp:92,speed:1.4,radius:17,exp:5,minWave:2,color:"#27123b",accent:"#f472b6"},
+  {kind:"beetle",name:"흑요석 갑충",hp:115,speed:1.3,radius:18,exp:5,minWave:2,color:"#171129",accent:"#818cf8"},
+  {kind:"phantom",name:"유령 검객",hp:84,speed:2.15,radius:16,exp:5,minWave:2,color:"#1c1236",accent:"#e2d4ff"},
+  {kind:"hound",name:"심연 사냥개",hp:76,speed:2.65,radius:16,exp:5,minWave:2,color:"#211036",accent:"#fb7185"},
+  {kind:"eye",name:"공허 감시자 눈알",hp:98,speed:1.5,radius:18,exp:6,minWave:2,color:"#1b0d2e",accent:"#ffffff"},
+  {kind:"imp",name:"나락 임프",hp:48,speed:2.4,radius:13,exp:3,minWave:2,color:"#2e1240",accent:"#c79bff"},
+  {kind:"crawler",name:"균열 기어다니는 자",hp:64,speed:2.05,radius:15,exp:4,minWave:3,color:"#181029",accent:"#93c5fd"},
+  {kind:"shade",name:"망각의 그림자",hp:105,speed:1.75,radius:17,exp:6,minWave:3,color:"#120b21",accent:"#c084fc"},
+  {kind:"horn",name:"공허 뿔 투우",hp:185,speed:1.6,radius:23,exp:10,minWave:3,color:"#2a133d",accent:"#f87171"},
+  {kind:"moth",name:"심연 나방",hp:56,speed:2.2,radius:15,exp:4,minWave:3,color:"#241342",accent:"#ddd6fe"},
+  {kind:"lurker",name:"암흑 잠복자",hp:125,speed:1.95,radius:17,exp:7,minWave:4,color:"#140d26",accent:"#a78bfa"},
+  {kind:"knight",name:"타락한 공허 기사",hp:240,speed:1.25,radius:22,exp:12,minWave:4,color:"#1e1436",accent:"#e9d5ff"},
+  {kind:"jelly",name:"공허 해파리",hp:88,speed:1.55,radius:18,exp:6,minWave:4,color:"#231347",accent:"#67e8f9"},
+  {kind:"reaper",name:"심연의 사신",hp:165,speed:1.85,radius:20,exp:9,minWave:5,color:"#170c2b",accent:"#f43f5e"},
+  {kind:"crab",name:"공허 집게 게",hp:155,speed:1.45,radius:21,exp:8,minWave:5,color:"#221338",accent:"#f59e0b"},
+  {kind:"serpent",name:"나락 뱀",hp:110,speed:2.3,radius:16,exp:7,minWave:5,color:"#1a1233",accent:"#34d399"},
+  {kind:"totem",name:"공허 주술 토템",hp:210,speed:1.05,radius:22,exp:11,minWave:6,color:"#291545",accent:"#e2d4ff"},
+  {kind:"wraith",name:"밤의 망령 군단",hp:135,speed:2.1,radius:17,exp:8,minWave:6,color:"#190f30",accent:"#c4b5fd"},
+  {kind:"brute",name:"심연 거한",hp:310,speed:1.1,radius:27,exp:15,minWave:6,color:"#26123b",accent:"#fda4af"},
+  {kind:"specter",name:"공허 유령선장",hp:195,speed:1.7,radius:20,exp:11,minWave:7,color:"#1b1033",accent:"#93c5fd"},
+  {kind:"wyrm",name:"공허 어린 용",hp:440,speed:1.5,radius:30,exp:24,minWave:7,color:"#2c1247",accent:"#ffffff"}
+];
+
+// Wave monster pool: starts with 2 monster types in Wave 1, and adds +1 new type each wave
+let activeWaveMonsterPool=[];
+let lastPoolWave=0;
+let lastSpawnedKind=null;
+let sameKindStreak=0;
+const orderedMonsterPool=[...VOID_ENEMY_TYPES].sort(()=>Math.random()-.5);
+
+function refreshWaveMonsterPool(){
+  if(lastPoolWave===waveNumber&&activeWaveMonsterPool.length>0)return;
+  lastPoolWave=waveNumber;
+  // Wave 1 has 2 types, Wave 2 has 3 types, Wave N has N+1 types (up to all 30)
+  const desiredCount=Math.min(orderedMonsterPool.length,Math.max(2,waveNumber+1));
+  activeWaveMonsterPool=orderedMonsterPool.slice(0,desiredCount);
+  sameKindStreak=0;
+}
+
+// ============================================================================
+// 4. 10 DISTINCT BOSSES + 20 BOSS ABILITIES (3 RANDOM PER BOSS) + 60s SUMMON
+// ============================================================================
+const BOSS_APPEARANCES=[
+  {id:"b1",name:"공허의 심연 군주",icon:"🕳️",body:"#1a0b33",trim:"#ffffff",eye:"#e2d4ff",shape:"monolith"},
+  {id:"b2",name:"나락의 붉은 대공작",icon:"🩸",body:"#2b0b24",trim:"#ff6b9d",eye:"#ffd6e4",shape:"crown"},
+  {id:"b3",name:"칠흑의 성좌 집행관",icon:"🌌",body:"#111338",trim:"#7dd3fc",eye:"#e0f2fe",shape:"orb_ring"},
+  {id:"b4",name:"망각의 고대 골렘왕",icon:"🗿",body:"#241d35",trim:"#d8b4fe",eye:"#f3e8ff",shape:"colossus"},
+  {id:"b5",name:"심연의 역병 여제",icon:"🕸️",body:"#1b102e",trim:"#c084fc",eye:"#fae8ff",shape:"arachnid_lord"},
+  {id:"b6",name:"공허 폭풍의 거룡",icon:"🐉",body:"#141936",trim:"#5eead4",eye:"#ccfbf1",shape:"wyrm_lord"},
+  {id:"b7",name:"종말의 시계 파수꾼",icon:"⏳",body:"#1f1638",trim:"#fbbf24",eye:"#fef3c7",shape:"hourglass_fiend"},
+  {id:"b8",name:"핏빛 만월의 사제",icon:"🌕",body:"#2b112c",trim:"#f43f5e",eye:"#ffe4e6",shape:"lunar_mage"},
+  {id:"b9",name:"심연 균열의 수호자",icon:"⚡",body:"#121833",trim:"#38bdf8",eye:"#bae6fd",shape:"rift_warden"},
+  {id:"b10",name:"공허 황제 크로노스",icon:"👑",body:"#1c0d36",trim:"#e879f9",eye:"#ffffff",shape:"sovereign"}
+];
+
+const BOSS_ABILITY_POOL=[
+  {id:"ab_summon_10",name:"공허 군단 소환(1분당 10마리)",summons:true},
+  {id:"ab_nova_ring",name:"심연 충격파 링"},
+  {id:"ab_void_bolts",name:"공허 탄막 투사"},
+  {id:"ab_dash_slam",name:"그림자 돌진 강타"},
+  {id:"ab_gravity_pull",name:"심연 중력 끌어당김"},
+  {id:"ab_meteor_rain",name:"공허 운석 낙하"},
+  {id:"ab_dark_nova",name:"흑염 폭발"},
+  {id:"ab_twin_beam",name:"쌍둥이 공허 광선"},
+  {id:"ab_frost_chill",name:"심연 냉기 둔화"},
+  {id:"ab_blood_siphon",name:"공허 생명력 흡수"},
+  {id:"ab_spiral_shards",name:"나선형 파편 폭풍"},
+  {id:"ab_quake_stomp",name:"대지 균열 발구르기"},
+  {id:"ab_phantom_clone",name:"잔상 분신 돌격"},
+  {id:"ab_void_mine",name:"공허 지뢰 설치"},
+  {id:"ab_chain_hex",name:"심연 저주 연쇄"},
+  {id:"ab_enrage_roar",name:"광폭화 포효"},
+  {id:"ab_orbital_orb",name:"공전 심연 구슬"},
+  {id:"ab_blink_ambush",name:"차원 도약 기습"},
+  {id:"ab_abyss_vortex",name:"심연 소용돌이"},
+  {id:"ab_judgment_pulse",name:"심판의 파동"}
+];
+
+let bossWaveTriggeredSet=new Set();
+let bossAppearanceCycleIdx=0;
+
+function pickThreeBossAbilities(){
+  // Guarantee summoning capability is included in the pool or occasionally drawn so summoning bosses spawn 10 monsters every 60s
+  const shuffled=[...BOSS_ABILITY_POOL].sort(()=>Math.random()-.5);
+  return shuffled.slice(0,3);
+}
+
+function spawnTenBossMinions(bx,by){
+  const sc=getWaveScaling();
+  for(let i=0;i<10;i++){
+    const a=(Math.PI*2/10)*i;
+    const dist=75+(i%2)*28;
+    const tpl=VOID_ENEMY_TYPES[(i*3+waveNumber)%VOID_ENEMY_TYPES.length];
+    const ex=bx+Math.cos(a)*dist,ey=by+Math.sin(a)*dist;
+    // Keep inside barrier if active
+    const clamped=clampToArenaBarrier(ex,ey,tpl.radius);
+    const baseHp=50+Math.random()*20+(waveNumber-1)*30;
+    enemies.push({
+      kind:tpl.kind,x:clamped.x,y:clamped.y,
+      radius:tpl.radius,speed:tpl.speed*1.05,
+      hp:baseHp*0.75,maxHp:baseHp*0.75,
+      exp:tpl.exp,animTimer:Math.random()*10,frozen:0,facing:1,isBossMinion:true
+    });
+  }
+  spawnDamageText(bx,by-48,"👾 BOSS SUMMON x10!");
+}
+
+function activateBossArenaBarrier(){
+  const halfW=(canvas.width/(2*viewScale))*1.14;
+  const halfH=(canvas.height/(2*viewScale))*1.14;
+  bossArenaBarrier={
+    centerX:player.x,
+    centerY:player.y,
+    halfW:Math.max(260,halfW),
+    halfH:Math.max(220,halfH),
+    active:true
+  };
+}
+
+function clampToArenaBarrier(x,y,pad=18){
+  if(!bossArenaBarrier||!bossArenaBarrier.active)return{x,y,clamped:false};
+  const minX=bossArenaBarrier.centerX-bossArenaBarrier.halfW+pad;
+  const maxX=bossArenaBarrier.centerX+bossArenaBarrier.halfW-pad;
+  const minY=bossArenaBarrier.centerY-bossArenaBarrier.halfH+pad;
+  const maxY=bossArenaBarrier.centerY+bossArenaBarrier.halfH-pad;
+  const cx=Math.max(minX,Math.min(maxX,x));
+  const cy=Math.max(minY,Math.min(maxY,y));
+  return{x:cx,y:cy,clamped:(cx!==x||cy!==y)};
+}
+
+function summonTenWaveBoss(){
+  // Defeat/clear all existing non-boss enemies so only the boss appears initially
+  enemies=[];
+  gems=[];
+  items=[];
+
+  const app=BOSS_APPEARANCES[bossAppearanceCycleIdx%BOSS_APPEARANCES.length];
+  bossAppearanceCycleIdx++;
+
+  const chosenAbilities=pickThreeBossAbilities();
+  // Ensure every 2nd boss wave includes a summoning ability if not already rolled, while still picking 3 of the 20 abilities
+  if((waveNumber/10)%2===0&&!chosenAbilities.some(ab=>ab.summons)){
+    chosenAbilities[2]=BOSS_ABILITY_POOL[0];
+  }
+  const hasSummonAbility=chosenAbilities.some(ab=>ab.summons);
+
+  activateBossArenaBarrier();
+  audio.playSFX("boss");
+  player.screenShake=18;
+  bossWarningTimer=4.0;
+  const banner=document.getElementById("boss-warning-banner");
+  if(banner){
+    banner.style.display="block";
+    banner.innerText=currentUiLang==="en"
+      ?`⚠️ BOSS WAVE ${waveNumber}! Arena Barrier Active · ${app.name}`
+      :`⚠️ 보스 웨이브 ${waveNumber} 경보! 장벽 전개 · ${app.name}`;
+  }
+
+  const bossHp=(4500+waveNumber*1800)*(1+(waveNumber-10)*.14);
+  currentBoss={
+    appearance:app,
+    abilities:chosenAbilities,
+    hasSummonAbility,
+    summonIntervalTimer:0, // Summons 10 monsters every 60 seconds when hasSummonAbility is true
+    name:`${app.icon} ${app.name} (W${waveNumber})`,
+    x:bossArenaBarrier.centerX,
+    y:bossArenaBarrier.centerY-Math.min(180,bossArenaBarrier.halfH*0.55),
+    radius:44,
+    hp:bossHp,
+    maxHp:bossHp,
+    speed:1.55+Math.min(1.3,waveNumber*.04),
+    attackTimer:0,
+    abilityCycleTimer:0,
+    animTimer:0
+  };
+
+  document.getElementById("boss-name").innerText=currentBoss.name;
+  const abEl=document.getElementById("boss-abilities-text");
+  if(abEl){
+    abEl.innerText=(currentUiLang==="en"?"Abilities (3/20): ":"보스 능력 (3/20): ")+chosenAbilities.map(a=>a.name).join(" · ");
+  }
+  document.getElementById("boss-hp-container").style.display="flex";
+}
+
+// ============================================================================
+// GAME ENTITIES & MULTIPLIERS
+// ============================================================================
+let enemies=[],projectiles=[],orbitals=[],gems=[],items=[],effects=[],pools=[],damageTexts=[],currentBoss=null,activeBlackholes=[],activeMagicCircles=[],activeArrowShadows=[],lightningChains=[],shieldPulseTimer=0,shieldPulseRing=0;
+
+const getDamageMultiplier=()=>{const p=player.passives.find(x=>x.id==="p_atk");return p?1+p.lvl*.2:1};
+const getCooldownMultiplier=()=>{const p=player.passives.find(x=>x.id==="p_speed");return p?Math.pow(.85,p.lvl):1};
+const getWaveScaling=()=>1+(waveNumber-1)*.28+gameTime/140;
+const getWaveEnemyHp=()=>50+Math.random()*20+(waveNumber-1)*30;
+const getWaveGemExp=()=>{
+  const baseExp=3+(waveNumber-1)*2;
+  const expP=player.passives.find(p=>p.id==="p_exp");
+  return Math.round(baseExp*(expP?1.2:1));
+};
+const getCurrentScore=()=>Math.round(gameTime*10+killCount*25+player.level*100+waveNumber*150+bonusScorePoints);
+
+function applyVampiricHeal(damageDealt,lifestealRatio=0.01){
+  if(!damageDealt||damageDealt<=0)return;
+  const healAmt=damageDealt*lifestealRatio;
+  if(healAmt>0&&player.hp<player.maxHp){
+    player.hp=Math.min(player.maxHp,player.hp+healAmt);
+    updateHUD();
+  }
+}
+
+function checkWaveAndBoss(){
+  // While a boss is alive, waves do not advance until the boss is defeated
+  if(currentBoss)return;
+  const newWave=Math.floor(gameTime/30)+1;
+  if(newWave>waveNumber){
+    waveNumber=newWave;waveBannerTimer=2.5;
+    refreshWaveMonsterPool();
+    document.getElementById("wave-badge").innerText=`🌀 WAVE ${waveNumber}`;
+    spawnDamageText(player.x,player.y-65,currentUiLang==="en"?`🌀 WAVE ${waveNumber} BEGINS!`:`🌀 WAVE ${waveNumber} 도래!`);
+    if(waveNumber%10===0&&!bossWaveTriggeredSet.has(waveNumber)){
+      bossWaveTriggeredSet.add(waveNumber);
+      summonTenWaveBoss();
+    }
+  }
+}
+
+function spawnEnemy(){
+  // During a boss wave, only the boss (and periodic boss summons) should be present
+  if(currentBoss)return;
+  refreshWaveMonsterPool();
+  const cap=Math.min(180,120+waveNumber*8);
+  if(enemies.length>cap)return;
+
+  // Pace monster switching so different types don't change too frequently
+  let tpl=activeWaveMonsterPool[Math.random()*activeWaveMonsterPool.length|0];
+  if(lastSpawnedKind&&sameKindStreak<3&&Math.random()<0.65){
+    const prev=activeWaveMonsterPool.find(t=>t.kind===lastSpawnedKind);
+    if(prev)tpl=prev;
+  }
+  if(tpl.kind===lastSpawnedKind)sameKindStreak++;
+  else{lastSpawnedKind=tpl.kind;sameKindStreak=1}
+
+  const ang=Math.random()*Math.PI*2,dist=Math.max(canvas.width,canvas.height)/(2*viewScale)+75;
+  const waveHp=getWaveEnemyHp();
+  enemies.push({
+    kind:tpl.kind,name:tpl.name,color:tpl.color,accent:tpl.accent,
+    x:player.x+Math.cos(ang)*dist,y:player.y+Math.sin(ang)*dist,
+    radius:tpl.radius,speed:tpl.speed*(1+Math.min(.8,(waveNumber-1)*.04)),
+    hp:waveHp,maxHp:waveHp,exp:tpl.exp,animTimer:Math.random()*10,frozen:0,facing:1
+  });
+}
+
+function spawnSwordSparks(x,y,baseAngle,count=14,isEvo=false){
+  for(let k=0;k<count;k++){
+    const ang=baseAngle+(Math.random()-.5)*(isEvo?Math.PI*2:Math.PI*.75),spd=Math.random()*12+5;
+    effects.push({x:x+Math.cos(ang)*32,y:y+Math.sin(ang)*32,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,size:Math.random()*4.5+2,color:k%2?"#ffffff":"#c79bff",life:.25+Math.random()*.12});
+  }
+}
+function spawnWandExplosionFX(x,y,radius,isEvo=false){
+  effects.push({type:"wand_explosion",x,y,radius,life:.36,maxLife:.36,isEvo});
+  const n=isEvo?26:15;
+  for(let k=0;k<n;k++){const a=(Math.PI*2/n)*k+(Math.random()-.5)*.25,s=Math.random()*(isEvo?13:8.5)+4;effects.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:Math.random()*(isEvo?7:5)+2.5,color:k%2?"#ffffff":"#b892ff",life:.32+Math.random()*.14})}
+}
+function spawnArrowBurstFX(x,y,angle,isEvo=false){
+  effects.push({type:"arrow_burst",x,y,angle,radius:isEvo?66:42,life:.24,maxLife:.24,isEvo});
+  for(let k=0;k<(isEvo?11:6);k++){const a=angle+Math.PI+(Math.random()-.5)*.9,s=Math.random()*7+3;effects.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:Math.random()*4+2,color:k%2?"#ffffff":"#c79bff",life:.2+Math.random()*.1})}
+}
+
+const GAME_SPEED_SCALE=0.68;
+function gameLoop(now){
+  let dt=(now-lastFrameTime)/1000;if(dt>.1)dt=.1;lastFrameTime=now;
+  if(gameState==="PLAYING")updateGame(dt*GAME_SPEED_SCALE);
+  renderGame();animRequestId=requestAnimationFrame(gameLoop);
+}
+
+function updateGame(dt){
+  if(player.screenShake>0){
+    player.screenShake=Math.max(0,player.screenShake-dt*28);
+  }
+  // Ensure animation timers decay smoothly even if worldDt slows down
+  if(player.swingAnim>0)player.swingAnim=Math.max(0,player.swingAnim-dt*3.8);
+  if(player.castAnim>0)player.castAnim=Math.max(0,player.castAnim-dt*3.2);
+  if(player.swordAnim>0)player.swordAnim=Math.max(0,player.swordAnim-dt*4.5);
+  if(player.bowAnim>0)player.bowAnim=Math.max(0,player.bowAnim-dt*4.5);
+  if(player.wandAnim>0)player.wandAnim=Math.max(0,player.wandAnim-dt*4.5);
+  if(player.axeAnim<1&&(player.activeMotion==="axe"||player.axeAnim>0))player.axeAnim=Math.min(1,player.axeAnim+dt*3.6);
+  if(player.swingAnim<=0&&player.swordAnim<=0&&player.bowAnim<=0&&player.wandAnim<=0&&player.castAnim<=0){
+    player.activeMotion="none";
+  }
+
+  // Always charge ultimate gauge during active gameplay using raw dt
+  if(player.ultTimer<player.ultCd){
+    player.ultTimer=Math.min(player.ultCd,player.ultTimer+dt);
+  }
+  const ultBarEl=document.getElementById("ult-bar");
+  if(ultBarEl){
+    ultBarEl.style.width=`${Math.max(0,Math.min(100,(player.ultTimer/player.ultCd)*100))}%`;
+  }
+  const ultBtnEl=document.getElementById("ult-btn");
+  if(ultBtnEl){
+    ultBtnEl.style.opacity=player.ultTimer>=player.ultCd?"1":"0.58";
+  }
+
+  // Freeze wave progression timer while an active boss is on the field
+  if(!currentBoss){
+    gameTime+=dt;
+    checkWaveAndBoss();
+  }
+  const timerEl=document.getElementById("game-timer");
+  if(timerEl)timerEl.textContent=formatTimeSec(gameTime);
+  const killEl=document.getElementById("kill-count");
+  if(killEl)killEl.textContent=currentUiLang==="en"?`Kills: ${killCount}`:`처치: ${killCount}`;
+  const scoreEl=document.getElementById("score-hud");
+  if(scoreEl)scoreEl.textContent=currentUiLang==="en"?`Score: ${getCurrentScore().toLocaleString()}`:`점수: ${getCurrentScore().toLocaleString()}`;
+  if(waveBannerTimer>0)waveBannerTimer-=dt;
+  if(bossWarningTimer>0){
+    bossWarningTimer-=dt;
+    if(bossWarningTimer<=0){
+      const banner=document.getElementById("boss-warning-banner");
+      if(banner)banner.style.display="none";
+    }
+  }
+  if(timeSlowTimer>0)timeSlowTimer=Math.max(0,timeSlowTimer-dt);
+
+  // Vampire Ultimate: wide crimson leech aura anchored to the player, bursting rapidly in short ticks
+  if(vampireUltHitsRemaining>0){
+    vampireUltZone.x=player.x;
+    vampireUltZone.y=player.y;
+    vampireUltHitTimer-=dt;
+    if(vampireUltHitTimer<=0){
+      const totalPulses=10;
+      const currentPulse=totalPulses-vampireUltHitsRemaining+1;
+      vampireUltHitsRemaining--;
+      vampireUltHitTimer=vampireUltPulseInterval;
+      const z=vampireUltZone,hitDmg=115*getDamageMultiplier();
+      audio.playSFX("pulse");
+      player.screenShake=Math.max(player.screenShake,8);
+      effects.push({
+        type:"vampire_leech_burst",
+        x:z.x,y:z.y,
+        radius:z.radius,
+        life:.22,maxLife:.22
+      });
+      let dealt=0;
+      enemies.forEach(e=>{
+        if(Math.hypot(e.x-z.x,e.y-z.y)<=z.radius+e.radius){
+          e.hp-=hitDmg;dealt+=hitDmg;
+          spawnDamageText(e.x,e.y,Math.round(hitDmg));
+        }
+      });
+      if(currentBoss&&Math.hypot(currentBoss.x-z.x,currentBoss.y-z.y)<=z.radius+currentBoss.radius){
+        currentBoss.hp-=hitDmg*1.25;dealt+=hitDmg*1.25;
+        spawnDamageText(currentBoss.x,currentBoss.y,Math.round(hitDmg*1.25));
+      }
+      if(dealt>0)applyVampiricHeal(dealt,0.015);
+      if(currentPulse===1||currentPulse===5||currentPulse===10){
+        spawnDamageText(z.x,z.y-36,`🩸 ${currentPulse}/${totalPulses}`);
+      }
+    }
+  }
+  const slowActive=(timeSlowTimer>0);
+  const worldDt=slowActive?dt*.22:dt;
+  if(knightUltBlackoutTimer>0||knightUltSlashes.length>0){
+    knightUltBlackoutTimer=Math.max(0,knightUltBlackoutTimer-dt);
+    knightUltBladeSpawnTimer-=dt;
+    if(knightUltBladeSpawnTimer<=0){
+      knightUltBladeSpawnTimer=0.055;
+      const viewW=canvas.width/viewScale,viewH=canvas.height/viewScale;
+      const bx=player.x+(Math.random()-.5)*viewW*0.96;
+      const by=player.y+(Math.random()-.5)*viewH*0.96;
+      const bladeAngle=Math.random()*Math.PI*2;
+      const bladeLen=150+Math.random()*95;
+      const bladeDmg=190*getDamageMultiplier();
+      knightUltSlashes.push({
+        x:bx,y:by,
+        vx:Math.cos(bladeAngle)*11,
+        vy:Math.sin(bladeAngle)*11,
+        angle:bladeAngle,
+        len:bladeLen,
+        life:.28,maxLife:.28,
+        hitSet:new Set(),
+        hitBoss:false,
+        dmg:bladeDmg
+      });
+      spawnSwordSparks(bx,by,bladeAngle,6,true);
+      audio.playSFX("slash");
+    }
+  }
+  for(let i=knightUltSlashes.length-1;i>=0;i--){
+    const sl=knightUltSlashes[i];
+    sl.life-=dt;
+    sl.x+=sl.vx;sl.y+=sl.vy;
+    const hitRadius=sl.len*0.48;
+    enemies.forEach(e=>{
+      if(!sl.hitSet.has(e)&&Math.hypot(e.x-sl.x,e.y-sl.y)<hitRadius+e.radius){
+        sl.hitSet.add(e);
+        e.hp-=sl.dmg;
+        spawnDamageText(e.x,e.y,Math.round(sl.dmg));
+      }
+    });
+    if(currentBoss&&!sl.hitBoss&&Math.hypot(currentBoss.x-sl.x,currentBoss.y-sl.y)<hitRadius+currentBoss.radius){
+      sl.hitBoss=true;
+      currentBoss.hp-=sl.dmg*1.25;
+      spawnDamageText(currentBoss.x,currentBoss.y,Math.round(sl.dmg*1.25));
+    }
+    if(sl.life<=0)knightUltSlashes.splice(i,1);
+  }
+
+  let dx=0,dy=0;
+  if(keys.w||keys.arrowup)dy-=1;if(keys.s||keys.arrowdown)dy+=1;
+  if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;
+  if(touchActive){dx=joyMove.x;dy=joyMove.y}
+  if(dx||dy){const l=Math.hypot(dx,dy);player.x+=dx/l*player.speed;player.y+=dy/l*player.speed;if(dx)player.facing=dx>0?1:-1;player.animTimer+=dt*12;player.isMoving=true}
+  else{player.animTimer+=dt*3;player.isMoving=false}
+
+  // Clamp player inside boss arena barrier so player cannot escape
+  if(bossArenaBarrier&&bossArenaBarrier.active){
+    const pClamped=clampToArenaBarrier(player.x,player.y,player.radius+6);
+    player.x=pClamped.x;player.y=pClamped.y;
+  }
+
+  const spawnChance=Math.min(.22,.095+(waveNumber-1)*.012);
+  if(Math.random()<spawnChance)spawnEnemy();
+
+  if(player.skills.some(s=>s.id==="skill_shield")){
+    shieldPulseTimer+=dt;
+    if(shieldPulseRing>0)shieldPulseRing=Math.max(0,shieldPulseRing-dt*2.4);
+    if(shieldPulseTimer>=.65){shieldPulseTimer=0;shieldPulseRing=1;audio.playSFX("pulse")}
+    // 파동방패: 적이 다가와 방패 반경(114) 안에 들어오면 주기적으로 직접 피해를 입힙니다.
+    const shieldSkill=player.skills.find(s=>s.id==="skill_shield");
+    if(shieldSkill){
+      shieldSkill.hitTimer=(Number(shieldSkill.hitTimer)||0)+dt;
+      if(shieldSkill.hitTimer>=0.45){
+        shieldSkill.hitTimer=0;
+        const shDmg=(Number(shieldSkill.dmg)||28)*getDamageMultiplier();
+        enemies.forEach(e=>{
+          if(Math.hypot(e.x-player.x,e.y-player.y)<=114+e.radius){
+            e.hp-=shDmg;
+            spawnDamageText(e.x,e.y,Math.round(shDmg));
+          }
+        });
+        if(currentBoss&&Math.hypot(currentBoss.x-player.x,currentBoss.y-player.y)<=114+currentBoss.radius){
+          currentBoss.hp-=shDmg;
+          spawnDamageText(currentBoss.x,currentBoss.y,Math.round(shDmg));
+        }
+      }
+    }
+  }
+  const cdMult=Math.max(0.25,getCooldownMultiplier());
+  if(!Array.isArray(player.weapons)||player.weapons.length===0){
+    const fallbackW=ALL_WEAPONS.find(w=>w.id==="sword")||ALL_WEAPONS[0];
+    player.weapons=[{...fallbackW,lvl:1,timer:0}];
+  }
+  player.weapons.forEach(w=>{
+    const baseCd=Math.max(0.18,Number(w.cd)||0.9);
+    w.timer=(Number(w.timer)||0)+dt;
+    const effCd=Math.max(0.14,baseCd*cdMult);
+    while(w.timer>=effCd){
+      triggerWeapon(w);
+      w.timer-=effCd;
+      if(w.timer>effCd*2)w.timer=0;
+    }
+  });
+  player.skills.forEach(s=>{
+    const baseCd=Math.max(0.35,Number(s.cd)||2.0);
+    s.timer=(Number(s.timer)||0)+dt;
+    const effCd=Math.max(0.25,baseCd*cdMult);
+    while(s.timer>=effCd){
+      triggerSkill(s);
+      s.timer-=effCd;
+      if(s.timer>effCd*2)s.timer=0;
+    }
+  });
+
+  orbitals.forEach(orb=>{
+    orb.lifeTimer-=dt;
+    if(orb.lifeTimer<=0){orb.active=!orb.active;orb.lifeTimer=orb.active?4.5:1.8;if(orb.active)orb.angle=Math.random()*Math.PI*2}
+    if(orb.active){
+      orb.angle+=dt*2.8;orb.roll=(orb.roll||0)+dt*9;
+      orb.x=player.x+Math.cos(orb.angle)*74;orb.y=player.y+Math.sin(orb.angle)*74;
+      if(Math.random()<.55)effects.push({x:orb.x+(Math.random()-.5)*10,y:orb.y+(Math.random()-.5)*10,vx:(Math.random()-.5)*2,vy:(Math.random()-.5)*2,size:Math.random()*3.5+1.5,color:Math.random()>.5?"#ffffff":"#c79bff",life:.22});
+      orb.hitTimer+=dt;
+      if(orb.hitTimer>=.38){
+        orb.hitTimer=0;
+        enemies.forEach(e=>{if(Math.hypot(e.x-orb.x,e.y-orb.y)<orb.radius+e.radius){e.hp-=orb.dmg;spawnDamageText(e.x,e.y,Math.round(orb.dmg))}});
+        if(currentBoss&&Math.hypot(currentBoss.x-orb.x,currentBoss.y-orb.y)<orb.radius+currentBoss.radius){currentBoss.hp-=orb.dmg;spawnDamageText(currentBoss.x,currentBoss.y,Math.round(orb.dmg))}
+      }
+    }
+  });
+
+  for(let i=activeMagicCircles.length-1;i>=0;i--){
+    const mc=activeMagicCircles[i];mc.timer+=dt;mc.rot=(mc.rot||0)+dt*3.5;
+    if(mc.timer>=mc.delay&&!mc.dropped){
+      mc.dropped=true;audio.playSFX("fireball");player.screenShake=16;spawnWandExplosionFX(mc.x,mc.y,mc.radius*1.4,true);
+      enemies.forEach(e=>{if(Math.hypot(e.x-mc.x,e.y-mc.y)<mc.radius+e.radius){e.hp-=450;spawnDamageText(e.x,e.y,450)}});
+      if(currentBoss&&Math.hypot(currentBoss.x-mc.x,currentBoss.y-mc.y)<mc.radius+currentBoss.radius){currentBoss.hp-=450;spawnDamageText(currentBoss.x,currentBoss.y,450)}
+    }
+    if(mc.timer>=mc.delay+.5)activeMagicCircles.splice(i,1);
+  }
+
+  for(let i=activeArrowShadows.length-1;i>=0;i--){
+    const as=activeArrowShadows[i];as.timer+=dt;
+    if(as.timer>=as.delay&&!as.hit){as.hit=true;audio.playSFX("arrow");spawnArrowBurstFX(as.x,as.y,Math.PI/2,true);enemies.forEach(e=>{if(Math.hypot(e.x-as.x,e.y-as.y)<55+e.radius){e.hp-=150;spawnDamageText(e.x,e.y,150)}})}
+    if(as.timer>=as.delay+.4)activeArrowShadows.splice(i,1);
+  }
+
+  for(let i=lightningChains.length-1;i>=0;i--){lightningChains[i].life-=dt;if(lightningChains[i].life<=0)lightningChains.splice(i,1)}
+
+  for(let i=activeBlackholes.length-1;i>=0;i--){
+    const bh=activeBlackholes[i];bh.life-=dt;bh.rot=(bh.rot||0)+dt*8.5;bh.tickTimer+=dt;bh.partTimer=(bh.partTimer||0)+dt;
+    if(bh.partTimer>=.025){
+      bh.partTimer=0;
+      for(let s=0;s<2;s++){
+        const pa=Math.random()*Math.PI*2,pr=155+Math.random()*95;
+        bh.particles.push({angle:pa,dist:pr,speed:185+Math.random()*110,size:Math.random()*3.8+1.6,color:Math.random()>.35?"#e2d4ff":"#9b5de5"});
+      }
+    }
+    for(let k=bh.particles.length-1;k>=0;k--){
+      const pt=bh.particles[k];
+      const pullRatio=Math.max(0.15,pt.dist/240);
+      pt.dist-=pt.speed*(1.45-pullRatio)*dt;
+      pt.angle+=(6.8+(1-pullRatio)*8.5)*dt;
+      if(pt.dist<=10)bh.particles.splice(k,1);
+    }
+    if(bh.tickTimer>=.30){
+      bh.tickTimer=0;
+      enemies.forEach(e=>{if(Math.hypot(e.x-bh.x,e.y-bh.y)<225){e.hp-=bh.dmg;spawnDamageText(e.x,e.y,Math.max(1,Math.round(bh.dmg)))}});
+      if(currentBoss&&Math.hypot(currentBoss.x-bh.x,currentBoss.y-bh.y)<225+currentBoss.radius){currentBoss.hp-=bh.dmg;spawnDamageText(currentBoss.x,currentBoss.y,Math.max(1,Math.round(bh.dmg)))}
+    }
+    enemies.forEach(e=>{
+      const dx=bh.x-e.x,dy=bh.y-e.y,dist=Math.hypot(dx,dy);
+      if(dist<245&&dist>1){
+        e.frozen=.25;
+        const swirlStrength=Math.min(14,4.2+(1-dist/245)*9.5);
+        const pullX=(dx/dist)*swirlStrength;
+        const pullY=(dy/dist)*swirlStrength;
+        // 중심을 향해 소용돌이치며 빨려들어가는 접선 + 구심 벡터 적용
+        const tangX=(-dy/dist)*(swirlStrength*0.62);
+        const tangY=(dx/dist)*(swirlStrength*0.62);
+        e.x+=pullX+tangX;
+        e.y+=pullY+tangY;
+        e.suckAngle=(e.suckAngle||0)+dt*14;
+      }
+    });
+    if(bh.life<=0)activeBlackholes.splice(i,1);
+  }
+
+  pools.forEach(p=>{
+    p.life-=dt;p.tickTimer+=dt;p.pulsePhase=(p.pulsePhase||0)+dt*8;
+    if(p.tickTimer>=.25){
+      p.tickTimer=0;
+      enemies.forEach(e=>{if(Math.hypot(e.x-p.x,e.y-p.y)<p.radius+e.radius){e.hp-=p.dmg;spawnDamageText(e.x,e.y,Math.round(p.dmg))}});
+      if(currentBoss&&Math.hypot(currentBoss.x-p.x,currentBoss.y-p.y)<p.radius+currentBoss.radius){currentBoss.hp-=p.dmg;spawnDamageText(currentBoss.x,currentBoss.y,Math.round(p.dmg))}
+    }
+  });
+  pools=pools.filter(p=>p.life>0);
+
+  for(let i=projectiles.length-1;i>=0;i--){
+    const p=projectiles[i];p.life-=dt;
+    p.trail=p.trail||[];p.trail.push({x:p.x,y:p.y,rot:p.rotation||0});
+    const maxTrail=(p.type&&p.type.includes("boomerang"))?11:p.type&&p.type.includes("dagger")?10:7;
+    if(p.trail.length>maxTrail)p.trail.shift();
+
+    if(p.type==="boomerang"||p.type==="evo_boomerang"||p.type==="vampire_boomerang"||p.type==="evo_vampire_boomerang"){
+      p.elapsed=(p.elapsed||0)+dt;p.rotation=(p.rotation||0)+dt*22;
+      const outDuration=0.46;
+      if(p.elapsed<outDuration){
+        const decel=Math.max(0.35,1-(p.elapsed/outDuration)*0.65);
+        p.x+=p.vx*decel;p.y+=p.vy*decel;
+      }else{
+        if(!p.returning){p.returning=true;p.hitEnemies.clear();p.hitBoss=false}
+        const ang=Math.atan2(player.y-p.y,player.x-p.x),spd=(p.type==="evo_boomerang"||p.type==="evo_vampire_boomerang")?15.5:13.5;
+        p.x+=Math.cos(ang)*spd;p.y+=Math.sin(ang)*spd;
+        if(Math.hypot(player.x-p.x,player.y-p.y)<player.radius+12)p.life=0;
+      }
+    }else{p.x+=p.vx;p.y+=p.vy}
+
+    enemies.forEach(e=>{
+      if(Math.hypot(p.x-e.x,p.y-e.y)<p.radius+e.radius){
+        if(p.type==="wand"||p.type==="evo_wand"){
+          audio.playSFX("fireball");player.screenShake=9;const isEvo=p.type==="evo_wand",r=isEvo?210:115;
+          spawnWandExplosionFX(p.x,p.y,r,isEvo);
+          enemies.forEach(s=>{if(Math.hypot(s.x-p.x,s.y-p.y)<r){s.hp-=p.dmg;spawnDamageText(s.x,s.y,Math.round(p.dmg))}});
+          p.life=0;
+        }else{
+          p.hitEnemies=p.hitEnemies||new Set();
+          if(!p.hitEnemies.has(e)){
+            p.hitEnemies.add(e);
+            e.hp-=p.dmg;
+            spawnDamageText(e.x,e.y,Math.round(p.dmg));
+            if(p.lifesteal)applyVampiricHeal(p.dmg,p.lifesteal);
+            if(p.type&&p.type.includes("bow"))spawnArrowBurstFX(e.x,e.y,Math.atan2(p.vy,p.vx),p.type==="evo_bow");
+          }
+        }
+      }
+    });
+
+    if(currentBoss&&Math.hypot(p.x-currentBoss.x,p.y-currentBoss.y)<p.radius+currentBoss.radius){
+      if(!p.hitBoss){
+        p.hitBoss=true;
+        if(p.type==="wand"||p.type==="evo_wand")spawnWandExplosionFX(p.x,p.y,p.type==="evo_wand"?210:115,p.type==="evo_wand");
+        else if(p.type&&p.type.includes("bow"))spawnArrowBurstFX(p.x,p.y,Math.atan2(p.vy,p.vx),p.type==="evo_bow");
+        currentBoss.hp-=p.dmg;
+        spawnDamageText(currentBoss.x,currentBoss.y,Math.round(p.dmg));
+        if(p.lifesteal)applyVampiricHeal(p.dmg,p.lifesteal);
+        if(p.type==="wand"||p.type==="evo_wand")p.life=0;
+      }
+    }
+    if(p.life<=0)projectiles.splice(i,1);
+  }
+
+  for(let i=effects.length-1;i>=0;i--){
+    const ef=effects[i];
+    if(ef.type==="single_meteor_drop"){
+      const elapsed=(ef.maxLife||.88)-ef.life;
+      const impactTime=(ef.maxLife||.88)*0.65;
+      if(elapsed>=impactTime*0.78&&!ef.impactTriggered){player.screenShake=Math.max(player.screenShake,7)}
+      if(elapsed>=impactTime&&!ef.impactTriggered){
+        ef.impactTriggered=true;ef.shakePulses=4;audio.playSFX("fireball");player.screenShake=24;
+        spawnWandExplosionFX(ef.x,ef.y,Math.min(ef.spanW,ef.spanH)*0.34,true);
+        const isOnScreen=(ex,ey,pad=130)=>Math.abs(ex-player.x)<=(canvas.width/(2*viewScale))+pad&&Math.abs(ey-player.y)<=(canvas.height/(2*viewScale))+pad;
+        enemies.filter(e=>isOnScreen(e.x,e.y,130)).forEach((e,idx)=>{e.hp=0;if(idx<18)spawnDamageText(e.x,e.y,"PURGE")});
+        if(currentBoss){currentBoss.hp-=1050;spawnDamageText(currentBoss.x,currentBoss.y,1050)}
+        spawnDamageText(ef.x,ef.y-36,"💥 METEOR IMPACT!");
+      }
+      if(ef.impactTriggered&&ef.shakePulses>0&&Math.random()<0.45){ef.shakePulses--;player.screenShake=Math.max(player.screenShake,12+ef.shakePulses*2)}
+    }
+    ef.x+=ef.vx||0;ef.y+=ef.vy||0;ef.life-=dt;if(ef.life<=0)effects.splice(i,1);
+  }
+
+  const atkScale=1+(waveNumber-1)*.14;
+  for(let i=enemies.length-1;i>=0;i--){
+    const e=enemies[i];
+    if(e.hp<=0){
+      killCount++;
+      gems.push({x:e.x,y:e.y,exp:getWaveGemExp(),waveTier:waveNumber});
+      const r=Math.random();
+      if(r<.0012)items.push({x:e.x,y:e.y,type:"magnet"});else if(r<.0035)items.push({x:e.x,y:e.y,type:"potion"});
+      enemies.splice(i,1);continue;
+    }
+    if(e.frozen>0){e.frozen-=worldDt;continue}
+    const edx=player.x-e.x,edy=player.y-e.y,edist=Math.hypot(edx,edy);
+    const enemyTimeFactor=slowActive?0.24:1.0;
+    if(edist>0){e.x+=edx/edist*e.speed*enemyTimeFactor;e.y+=edy/edist*e.speed*enemyTimeFactor;if(Math.abs(edx)>1)e.facing=edx>0?1:-1}
+    if(bossArenaBarrier&&bossArenaBarrier.active){
+      const cl=clampToArenaBarrier(e.x,e.y,e.radius+4);
+      e.x=cl.x;e.y=cl.y;
+    }
+    e.animTimer+=worldDt*7.5;
+    if(edist<player.radius+e.radius){
+      const armorP=player.passives.find(p=>p.id==="p_armor");
+      player.hp-=18*atkScale*(armorP?.85:1)*worldDt;updateHUD();if(player.hp<=0)triggerGameOver(false);
+    }
+  }
+
+  if(currentBoss){
+    const bdx=player.x-currentBoss.x,bdy=player.y-currentBoss.y,bdist=Math.hypot(bdx,bdy);
+    if(bdist>0){currentBoss.x+=bdx/bdist*currentBoss.speed*(worldDt/dt);currentBoss.y+=bdy/bdist*currentBoss.speed*(worldDt/dt)}
+    if(bossArenaBarrier&&bossArenaBarrier.active){
+      const bCl=clampToArenaBarrier(currentBoss.x,currentBoss.y,currentBoss.radius+4);
+      currentBoss.x=bCl.x;currentBoss.y=bCl.y;
+    }
+    currentBoss.animTimer+=worldDt*8;currentBoss.attackTimer+=worldDt;
+    currentBoss.abilityCycleTimer=(currentBoss.abilityCycleTimer||0)+worldDt;
+
+    // Summon 10 monsters every 60 seconds if the boss has a summoning ability
+    if(currentBoss.hasSummonAbility){
+      currentBoss.summonIntervalTimer=(currentBoss.summonIntervalTimer||0)+worldDt;
+      if(currentBoss.summonIntervalTimer>=60){
+        currentBoss.summonIntervalTimer-=60;
+        spawnTenBossMinions(currentBoss.x,currentBoss.y);
+      }
+    }
+
+    // Periodic boss ability burst using one of the 3 rolled abilities
+    if(currentBoss.abilityCycleTimer>=3.4){
+      currentBoss.abilityCycleTimer=0;
+      const abList=currentBoss.abilities||[];
+      const picked=abList.length?abList[Math.floor(Math.random()*abList.length)]:null;
+      if(picked){
+        if(picked.summons){
+          // Also summon an initial batch on first ability trigger if none summoned yet
+          if(!currentBoss.initialSummonDone){
+            currentBoss.initialSummonDone=true;
+            spawnTenBossMinions(currentBoss.x,currentBoss.y);
+          }
+        }else if(picked.id==="ab_void_bolts"||picked.id==="ab_spiral_shards"){
+          for(let a=0;a<Math.PI*2;a+=Math.PI/4){
+            const s=getWaveEnemyHp()*0.65;
+            enemies.push({kind:"wisp",x:currentBoss.x,y:currentBoss.y,radius:13,speed:2.3,hp:s,maxHp:s,exp:2,animTimer:0,frozen:0,facing:1});
+          }
+        }else{
+          effects.push({type:"wand_explosion",x:currentBoss.x,y:currentBoss.y,radius:145,life:.32,maxLife:.32,isEvo:false});
+          if(bdist<165){
+            const armorP=player.passives.find(p=>p.id==="p_armor");
+            player.hp-=12*atkScale*(armorP?.85:1);
+            spawnDamageText(player.x,player.y-24,picked.name);
+            updateHUD();
+            if(player.hp<=0)triggerGameOver(false);
+          }
+        }
+      }
+    }
+
+    document.getElementById("boss-hp-bar").style.width=`${Math.max(0,currentBoss.hp/currentBoss.maxHp*100)}%`;
+    if(bdist<player.radius+currentBoss.radius){player.hp-=35*atkScale*worldDt;updateHUD();if(player.hp<=0)triggerGameOver(false)}
+    if(currentBoss.hp<=0){
+      killCount+=50;
+      for(let k=0;k<25;k++)gems.push({x:currentBoss.x+(Math.random()-.5)*50,y:currentBoss.y+(Math.random()-.5)*50,exp:12});
+      triggerBossChestDrop(currentBoss.x,currentBoss.y);
+      currentBoss=null;
+      if(bossArenaBarrier)bossArenaBarrier.active=false;
+      const banner=document.getElementById("boss-warning-banner");
+      if(banner)banner.style.display="none";
+      document.getElementById("boss-hp-container").style.display="none";
+    }
+  }
+
+  for(let i=gems.length-1;i>=0;i--){
+    const g=gems[i],d=Math.hypot(player.x-g.x,player.y-g.y);
+    if(g.magnetized){g.x+=(player.x-g.x)*.25;g.y+=(player.y-g.y)*.25}else if(d<100){g.x+=(player.x-g.x)*.18;g.y+=(player.y-g.y)*.18}
+    if(d<player.radius+12){audio.playSFX("gem");gainExp(g.exp);gems.splice(i,1)}
+  }
+  for(let i=items.length-1;i>=0;i--){
+    const it=items[i];
+    if(Math.hypot(player.x-it.x,player.y-it.y)<player.radius+15){
+      if(it.type==="potion"){audio.playSFX("heal");player.hp=Math.min(player.maxHp,player.hp+player.maxHp*.25);spawnDamageText(player.x,player.y-20,"HP +25%");updateHUD()}
+      else if(it.type==="magnet"){audio.playSFX("magnet");gems.forEach(g=>g.magnetized=true);spawnDamageText(player.x,player.y-20,"MAGNET!")}
+      else if(it.type==="boss_chest")triggerRoulette();
+      items.splice(i,1);
+    }
+  }
+  for(let i=damageTexts.length-1;i>=0;i--){damageTexts[i].y-=1.2;damageTexts[i].alpha-=dt*1.5;if(damageTexts[i].alpha<=0)damageTexts.splice(i,1)}
+}
+
+function triggerBossChestDrop(bx,by){audio.playSFX("heal");audio.playSFX("magnet");player.hp=player.maxHp;updateHUD();gems.forEach(g=>g.magnetized=true);items.push({x:bx,y:by,type:"boss_chest"})}
+
+function triggerRoulette(){
+  gameState="ROULETTE";setRouletteModalVisible(true);const m=document.getElementById("roulette-modal"),slot=document.getElementById("roulette-slot-text");m.style.display="flex";
+  const pool=[...player.weapons,...player.skills];let cnt=0;
+  const iv=setInterval(()=>{
+    audio.playSFX("roulette");cnt++;const t=pool[Math.random()*pool.length|0];
+    slot.innerHTML=`<span style="font-size:1.7rem">${t.icon}</span><span>${getItemName(t)}</span>`;
+    if(cnt>=15){clearInterval(iv);const w=pool[Math.random()*pool.length|0];w.lvl++;w.dmg*=1.35;const upgTitle=currentUiLang==="en"?"✨ Void Empowerment Complete!":"✨ 공허 강화 성공!";slot.innerHTML=`<span style="color:#e2d4ff">${upgTitle}</span><br><span style="font-size:1.5rem">${w.icon} ${getItemName(w)} (Lv.${w.lvl})</span>`;setTimeout(()=>{setRouletteModalVisible(false);gameState="PLAYING"},1700)}
+  },100);
+}
+
+function useUltimate(){
+  if(gameState!=="PLAYING"||player.ultTimer<player.ultCd)return;
+  const job=getActiveJobIndex();
+  // Vampire ultimate cooldown restored to standard 25s
+  player.ultCd=25;
+  player.ultTimer=0;audio.playSFX("ult");player.screenShake=15;player.castAnim=1;
+  const isOnScreen=(ex,ey,pad=90)=>Math.abs(ex-player.x)<=(canvas.width/(2*viewScale))+pad&&Math.abs(ey-player.y)<=(canvas.height/(2*viewScale))+pad;
+
+  if(job===0){
+    // 1. Knight Ultimate: Dark blackout + screen-wide sword blades launched repeatedly across the whole screen
+    knightUltBlackoutMax=1.45;
+    knightUltBlackoutTimer=1.45;
+    knightUltBladeSpawnTimer=0;
+    knightUltSlashes=[];
+    const viewW=canvas.width/viewScale,viewH=canvas.height/viewScale;
+    for(let k=0;k<10;k++){
+      const bx=player.x+(Math.random()-.5)*viewW*0.95;
+      const by=player.y+(Math.random()-.5)*viewH*0.95;
+      const ang=Math.random()*Math.PI*2;
+      knightUltSlashes.push({
+        x:bx,y:by,
+        vx:Math.cos(ang)*11,
+        vy:Math.sin(ang)*11,
+        angle:ang,
+        len:155+Math.random()*90,
+        life:.28,maxLife:.28,
+        hitSet:new Set(),
+        hitBoss:false,
+        dmg:195*getDamageMultiplier()
+      });
+    }
+    spawnDamageText(player.x,player.y-46,currentUiLang==="en"?"🌑 ECLIPSE BLADE STORM!":"🌑 암전 검날 난무!");
+  }else if(job===1){
+    const spanW=Math.max(canvas.width/viewScale,720),spanH=Math.max(canvas.height/viewScale,540);
+    const impactX=player.x+(player.facing||1)*36,impactY=player.y+8;
+    effects.push({
+      type:"single_meteor_drop",x:impactX,y:impactY,spanW,spanH,
+      life:.88,maxLife:.88,impactTriggered:false,shakePulses:0,pal:getJobWeaponPalette(1)
+    });
+    spawnDamageText(player.x,player.y-46,"☄️ METEOR INBOUND!");
+  }else if(job===4){
+    // Vampire ultimate: wide crimson vampiric aura locked to player, firing 10 rapid short bursts
+    const zRadius=310,firstDmg=115*getDamageMultiplier();
+    vampireUltZone={x:player.x,y:player.y,radius:zRadius,attachedToPlayer:true};
+    vampireUltHitsRemaining=9; // 1st burst immediately + 9 rapid short bursts = 10 bursts total
+    vampireUltHitTimer=vampireUltPulseInterval;
+    effects.push({type:"vampire_leech_burst",x:player.x,y:player.y,radius:zRadius,life:.24,maxLife:.24});
+    let dealt=0;
+    enemies.forEach(e=>{
+      if(Math.hypot(e.x-player.x,e.y-player.y)<=zRadius+e.radius){
+        e.hp-=firstDmg;dealt+=firstDmg;
+        spawnDamageText(e.x,e.y,Math.round(firstDmg));
+      }
+    });
+    if(currentBoss&&Math.hypot(currentBoss.x-player.x,currentBoss.y-player.y)<=zRadius+currentBoss.radius){
+      currentBoss.hp-=firstDmg*1.25;dealt+=firstDmg*1.25;
+      spawnDamageText(currentBoss.x,currentBoss.y,Math.round(firstDmg*1.25));
+    }
+    if(dealt>0)applyVampiricHeal(dealt,0.015);
+    spawnDamageText(player.x,player.y-46,currentUiLang==="en"?"🩸 CRIMSON LEECH AURA! (1/10)":"🩸 선혈 흡혈 장판! (1/10)");
+  }else{
+    const targets=enemies.filter(e=>isOnScreen(e.x,e.y,90));
+    targets.forEach((e,idx)=>{
+      const dropDelay=.04+(idx%14)*.022;
+      activeArrowShadows.push({x:e.x,y:e.y,timer:0,delay:dropDelay,hit:false,fromSky:true,pal:getJobWeaponPalette(2)});
+      effects.push({type:"sky_arrow_fall",x:e.x,y:e.y,delay:dropDelay,elapsed:0,life:dropDelay+.26,maxLife:dropDelay+.26,pal:getJobWeaponPalette(2)});
+      spawnArrowBurstFX(e.x,e.y,Math.PI/2,true);
+      e.hp=0;
+      spawnDamageText(e.x,e.y,"SKY ARROW");
+    });
+    if(currentBoss){
+      effects.push({type:"sky_arrow_fall",x:currentBoss.x,y:currentBoss.y,delay:.06,elapsed:0,life:.32,maxLife:.32,pal:getJobWeaponPalette(2)});
+      spawnArrowBurstFX(currentBoss.x,currentBoss.y,Math.PI/2,true);
+      currentBoss.hp-=900;
+      spawnDamageText(currentBoss.x,currentBoss.y,900);
+    }
+    spawnDamageText(player.x,player.y-46,"🏹 HEAVENLY ARROW RAIN!");
+  }
+}
+
+function triggerSkill(s){
+  if(!s)return;
+  const baseDmg=Number(s.dmg)||28;
+  const dmg=baseDmg*getDamageMultiplier();
+  if(s.id==="skill_shield"){
+    audio.playSFX("pulse");
+    shieldPulseRing=1;
+    enemies.forEach(e=>{if(Math.hypot(e.x-player.x,e.y-player.y)<120+e.radius){e.hp-=dmg;spawnDamageText(e.x,e.y,Math.round(dmg))}});
+    if(currentBoss&&Math.hypot(currentBoss.x-player.x,currentBoss.y-player.y)<120+currentBoss.radius){currentBoss.hp-=dmg;spawnDamageText(currentBoss.x,currentBoss.y,Math.round(dmg))}
+  }else if(s.id==="skill_blackhole"){
+    audio.playSFX("blackhole");player.castAnim=.8;
+    const parts=[];for(let k=0;k<36;k++)parts.push({angle:Math.random()*Math.PI*2,dist:60+Math.random()*175,speed:175+Math.random()*105,size:Math.random()*3.8+1.5,color:k%2?"#e2d4ff":"#9b5de5"});
+    activeBlackholes.push({x:player.x+(Math.random()-.5)*150,y:player.y+(Math.random()-.5)*150,life:3.8,maxLife:3.8,dmg,tickTimer:0,partTimer:0,rot:0,particles:parts});
+  }else if(s.id==="skill_lightning"){
+    audio.playSFX("lightning");
+    let cands=enemies.filter(e=>Math.hypot(e.x-player.x,e.y-player.y)<265&&!e.lightningHit);
+    if(!cands.length){enemies.forEach(e=>e.lightningHit=false);cands=enemies.filter(e=>Math.hypot(e.x-player.x,e.y-player.y)<265)}
+    if(cands.length){
+      cands.sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
+      let prev=null;
+      for(let c=0;c<Math.min(5,cands.length);c++){
+        const t=cands[c];t.lightningHit=true;t.hp-=dmg;spawnDamageText(t.x,t.y,Math.round(dmg));
+        effects.push({type:"lightning_arc_burst",x:t.x,y:t.y,radius:26,life:.24,maxLife:.24});
+        lightningChains.push({x1:prev?prev.x:player.x,y1:prev?prev.y:player.y,x2:t.x,y2:t.y,life:.32,maxLife:.32});prev=t;
+      }
+    }else if(currentBoss){
+      currentBoss.hp-=dmg;
+      spawnDamageText(currentBoss.x,currentBoss.y,Math.round(dmg));
+      effects.push({type:"lightning_arc_burst",x:currentBoss.x,y:currentBoss.y,radius:30,life:.24,maxLife:.24});
+      lightningChains.push({x1:player.x,y1:player.y,x2:currentBoss.x,y2:currentBoss.y,life:.32,maxLife:.32});
+    }
+  }
+}
+
+function getWandTargetAngle(){
+  if(!enemies.length)return currentBoss?Math.atan2(currentBoss.y-player.y,currentBoss.x-player.x):(player.facing===1?0:Math.PI);
+  let near=null,minD=1e9;enemies.forEach(e=>{const d=Math.hypot(e.x-player.x,e.y-player.y);if(d<minD){minD=d;near=e}});
+  if(near&&minD<=220)return Math.atan2(near.y-player.y,near.x-player.x);
+  let best=near,maxC=-1;enemies.forEach(e=>{let c=0;enemies.forEach(o=>{if(Math.hypot(o.x-e.x,o.y-e.y)<=115)c++});if(c>maxC){maxC=c;best=e}});
+  return best?Math.atan2(best.y-player.y,best.x-player.x):(player.facing===1?0:Math.PI);
+}
+
+function triggerWeapon(w){
+  if(!w)return;
+  let near=null,minD=1e9;enemies.forEach(e=>{const d=Math.hypot(e.x-player.x,e.y-player.y);if(d<minD){minD=d;near=e}});
+  let angle=near?Math.atan2(near.y-player.y,near.x-player.x):(currentBoss?Math.atan2(currentBoss.y-player.y,currentBoss.x-player.x):(player.facing===1?0:Math.PI));
+  const baseDmg=Number(w.dmg)||28;
+  let dmg=baseDmg*getDamageMultiplier();
+  const critP=player.passives.find(p=>p.id==="p_crit");if(critP&&Math.random()<.2)dmg*=2;
+  const activeJob=getActiveJobIndex();
+
+  if(w.id==="sword"||w.id==="evo_sword"){
+    audio.playSFX("slash");
+    if(player.activeMotion==="none"||player.activeMotion==="sword"){player.swordAnim=1;player.swingAnim=1;player.activeMotion="sword"}
+    player.aimAngle=angle;player.facing=Math.cos(angle)>=0?1:-1;player.screenShake=w.id==="evo_sword"?12:9;
+    const isEvo=w.id==="evo_sword",r=isEvo?215:158;
+    effects.push({type:"arc_slash",x:player.x,y:player.y,angle,radius:r,life:.26,maxLife:.26,isEvo,weaponType:w.id});
+    spawnSwordSparks(player.x,player.y,angle,isEvo?24:14,isEvo);
+    enemies.forEach(e=>{const d=Math.hypot(e.x-player.x,e.y-player.y);let diff=Math.abs(angle-Math.atan2(e.y-player.y,e.x-player.x));if(diff>Math.PI)diff=Math.PI*2-diff;if(d<r+18&&(isEvo||diff<Math.PI/1.85)){e.hp-=dmg;spawnDamageText(e.x,e.y,Math.round(dmg))}});
+    if(currentBoss&&Math.hypot(currentBoss.x-player.x,currentBoss.y-player.y)<r+currentBoss.radius){currentBoss.hp-=dmg;spawnDamageText(currentBoss.x,currentBoss.y,Math.round(dmg))}
+  }else if(w.id==="vampire_boomerang"||w.id==="evo_vampire_boomerang"){
+    audio.playSFX("boomerang");
+    const isEvo=w.id==="evo_vampire_boomerang";
+    const cnt=isEvo?2:1;
+    for(let c=0;c<cnt;c++){
+      const ba=angle+(c?Math.PI:0);
+      projectiles.push({
+        type:w.id,x:player.x,y:player.y,
+        vx:Math.cos(ba)*12.2,vy:Math.sin(ba)*12.2,
+        radius:isEvo?20:15,dmg,lifesteal:0.01,
+        life:2.35,elapsed:0,returning:false,rotation:0,hitEnemies:new Set(),trail:[]
+      });
+    }
+  }else if(w.id==="wand"||w.id==="evo_wand"){
+    const wa=w.id==="wand"?getWandTargetAngle():angle,isEvo=w.id==="evo_wand";
+    if(player.activeMotion==="none"||player.activeMotion==="wand"){player.wandAnim=1;player.castAnim=1;player.activeMotion="wand"}
+    player.aimAngle=wa;player.facing=Math.cos(wa)>=0?1:-1;
+    projectiles.push({type:w.id,x:player.x,y:player.y,vx:Math.cos(wa)*(isEvo?15.5:13.8),vy:Math.sin(wa)*(isEvo?15.5:13.8),radius:isEvo?18:14,dmg,life:2.5,trail:[]});
+  }else if(w.id==="bow"||w.id==="evo_bow"){
+    audio.playSFX("arrow");
+    if(player.activeMotion==="none"||player.activeMotion==="bow"){player.bowAnim=1;player.swingAnim=1;player.activeMotion="bow"}
+    player.aimAngle=angle;player.facing=Math.cos(angle)>=0?1:-1;
+    const isEvo=w.id==="evo_bow",cnt=isEvo?5:3,sp=isEvo?.15:.22;
+    for(let s=0;s<cnt;s++){const a=angle+(s-(cnt>>1))*sp;projectiles.push({type:w.id,x:player.x,y:player.y,vx:Math.cos(a)*18.5,vy:Math.sin(a)*18.5,radius:isEvo?11:9,dmg,life:2.1,hitEnemies:new Set(),trail:[]})}
+  }else if(w.id==="pool"||w.id==="evo_pool"){
+    pools.push({x:player.x+(Math.random()-.5)*80,y:player.y+(Math.random()-.5)*80,radius:w.id==="evo_pool"?118:68,dmg,life:w.id==="evo_pool"?4.5:3.5,tickTimer:0,pulsePhase:0,isEvo:w.id==="evo_pool"});
+  }else if(w.id==="boomerang"||w.id==="evo_boomerang"){
+    audio.playSFX("boomerang");const cnt=w.id==="evo_boomerang"?2:1;
+    for(let c=0;c<cnt;c++){const ba=angle+(c?Math.PI:0);projectiles.push({type:w.id,x:player.x,y:player.y,vx:Math.cos(ba)*11.8,vy:Math.sin(ba)*11.8,radius:w.id==="evo_boomerang"?19:14,dmg,life:2.35,elapsed:0,returning:false,rotation:0,hitEnemies:new Set(),trail:[]})}
+  }else if(w.id==="dagger"||w.id==="evo_dagger"){
+    audio.playSFX("arrow");const cnt=w.id==="evo_dagger"?6:2;
+    for(let c=0;c<cnt;c++){const a=angle+(Math.random()-.5)*.4;projectiles.push({type:w.id,x:player.x,y:player.y,vx:Math.cos(a)*19.5,vy:Math.sin(a)*19.5,radius:8,dmg,life:1.5,rotation:a,hitEnemies:new Set(),trail:[]})}
+  }else if(w.id==="axe"||w.id==="evo_axe"){
+    audio.playSFX("slash");
+    player.axeAnim=0;if(player.activeMotion==="axe")player.activeMotion="none";
+    player.screenShake=w.id==="evo_axe"?12:9;
+    const isEvo=w.id==="evo_axe",fixedRange=isEvo?162:136;
+    effects.push({type:"twin_axe_slam",radius:fixedRange,life:.34,maxLife:.34,isEvo,pal:getJobWeaponPalette(activeJob)});
+    enemies.forEach(e=>{if(Math.hypot(e.x-player.x,e.y-player.y)<=fixedRange+e.radius){e.hp-=dmg;spawnDamageText(e.x,e.y,Math.round(dmg))}});
+    if(currentBoss&&Math.hypot(currentBoss.x-player.x,currentBoss.y-player.y)<=fixedRange+currentBoss.radius){currentBoss.hp-=dmg;spawnDamageText(currentBoss.x,currentBoss.y,Math.round(dmg))}
+  }else if(w.id==="crystal"||w.id==="evo_crystal"){
+    player.castAnim=.65;
+    if(orbitals.length<4)orbitals.push({angle:Math.PI*2/4*orbitals.length,roll:0,x:player.x,y:player.y,radius:13,dmg,hitTimer:0,active:true,lifeTimer:4.5});
+  }
+}
+
+function gainExp(amt){player.exp+=amt;if(player.exp>=player.maxExp){player.exp-=player.maxExp;player.level++;player.maxExp=Math.floor(10*Math.pow(1.15,player.level-1)+player.level*6);showLevelUpModal()}updateHUD()}
+function updateHUD(){
+  document.getElementById("player-lvl").innerText=`LV. ${player.level}`;
+  document.getElementById("hp-bar").style.width=`${Math.max(0,player.hp/player.maxHp*100)}%`;
+  document.getElementById("hp-text").innerText=`${Math.ceil(player.hp)} / ${player.maxHp}`;
+  document.getElementById("exp-bar").style.width=`${player.exp/player.maxExp*100}%`;
+  document.getElementById("exp-text").innerText=`${player.exp} / ${player.maxExp}`;
+}
+
+// ============================================================================
+// 5. LEVEL UP & MAX-LEVEL CHOICE MODAL (25% HEAL OR +500 POINTS)
+// ============================================================================
+function showMaxLevelChoiceModal(){
+  gameState="LEVEL_UP";
+  const m=document.getElementById("level-modal"),title=document.getElementById("level-modal-title"),list=document.getElementById("card-list");
+  const isEn=currentUiLang==="en";
+  if(title)title.innerText=isEn?"👑 MAX LEVEL CHOICE":"👑 만렙 돌파 선택지";
+  list.innerHTML="";
+
+  const choices=[
+    {
+      icon:"❤️",
+      name:isEn?"Heal 25% HP":"체력 25% 회복",
+      type:isEn?"VITALITY":"생명 회복",
+      desc:isEn?"Restore 25% of your maximum HP immediately.":"최대 체력의 25%를 즉시 회복합니다.",
+      onPick:()=>{
+        audio.playSFX("heal");
+        player.hp=Math.min(player.maxHp,player.hp+player.maxHp*0.25);
+        spawnDamageText(player.x,player.y-24,"HP +25%");
+        updateHUD();
+      }
+    },
+    {
+      icon:"🏆",
+      name:isEn?"Gain +500 Points":"500 포인트 획득",
+      type:isEn?"SCORE BONUS":"포인트 획득",
+      desc:isEn?"Add +500 bonus points directly to your run score.":"현재 탐사 점수에 500 포인트를 추가합니다.",
+      onPick:()=>{
+        audio.playSFX("gem");
+        bonusScorePoints+=500;
+        spawnDamageText(player.x,player.y-24,"+500 PTS!");
+      }
+    }
+  ];
+
+  choices.forEach(ch=>{
+    const card=document.createElement("div");card.className="upgrade-card";
+    card.innerHTML=`<div class="upgrade-icon">${ch.icon}</div><div class="upgrade-name">${ch.name}</div><div class="upgrade-type">${ch.type}</div><div class="upgrade-desc">${ch.desc}</div>`;
+    card.onclick=()=>{
+      ch.onPick();
+      m.style.display="none";
+      gameState="PLAYING";
+    };
+    list.appendChild(card);
+  });
+  m.style.display="flex";
+}
+
+function showLevelUpModal(){
+  gameState="LEVEL_UP";const m=document.getElementById("level-modal"),title=document.getElementById("level-modal-title"),list=document.getElementById("card-list");
+  const isEn=currentUiLang==="en";
+  if(title)title.innerText="✨ LEVEL UP";
+  list.innerHTML="";
+
+  let opts=[];const job=getActiveJobIndex();
+  EVOLVED_WEAPONS.forEach(evo=>{if(player.weapons.some(w=>w.id===evo.req&&w.lvl>=5)&&player.passives.some(p=>p.id===evo.reqP&&p.lvl>=5))opts.push(evo)});
+  if(opts.length<3){
+    const aw=ALL_WEAPONS.filter(w=>!player.weapons.some(pw=>pw.id==="evo_"+w.id||pw.id===w.id)&&player.weapons.length<3&&(w.uniqueJob===null||w.uniqueJob===job));
+    const as=ALL_SKILLS.filter(s=>!player.skills.some(ps=>ps.id===s.id)&&player.skills.length<3);
+    const ap=ALL_PASSIVES.filter(p=>!player.passives.some(pp=>pp.id===p.id)&&player.passives.length<3);
+    const uw=player.weapons.filter(w=>!w.id.startsWith("evo_")&&w.lvl<5),us=player.skills.filter(s=>s.lvl<5),up=player.passives.filter(p=>p.lvl<5);
+    const pool=[...aw,...as,...ap,...uw,...us,...up].filter(x=>!opts.includes(x)).sort(()=>Math.random()-.5);
+    opts=[...opts,...pool.slice(0,3-opts.length)];
+  }
+
+  // If no upgrades remain (maxed build), present the max-level choice modal (25% HP heal or +500 points)
+  if(!opts.length){
+    showMaxLevelChoiceModal();
+    return;
+  }
+
+  opts.forEach(opt=>{
+    const cur=(player.weapons.find(w=>w.id===opt.id)||player.skills.find(s=>s.id===opt.id)||player.passives.find(p=>p.id===opt.id)||{lvl:0}).lvl;
+    const card=document.createElement("div");card.className="upgrade-card";
+    const typeLabel=opt.lvl===6?(isEn?"✨ Evolved Weapon!":"✨ 진화 무기!"):cur>0?`Lv.${cur} → Lv.${cur+1}`:(isEn?"🆕 New":"🆕 신규 획득");
+    card.innerHTML=`<div class="upgrade-icon">${opt.icon}</div><div class="upgrade-name">${getItemName(opt)}</div><div class="upgrade-type">${typeLabel}</div><div class="upgrade-desc">${getItemDesc(opt)}</div>`;
+    card.onclick=()=>selectUpgrade(opt);list.appendChild(card);
+  });
+  m.style.display="flex";
+}
+
+function selectUpgrade(opt){
+  if(!opt)return;
+  if(opt.lvl===6){player.weapons=player.weapons.filter(w=>w.id!==opt.req);player.weapons.push({...opt,timer:0})}
+  else if(opt.cd&&opt.type!=="skill"){const ex=player.weapons.find(w=>w.id===opt.id);if(ex){ex.lvl++;ex.dmg*=1.25}else{const nw={...opt,lvl:1,timer:0};player.weapons.push(nw);if(opt.id==="crystal")orbitals.push({angle:0,roll:0,x:player.x,y:player.y,radius:13,dmg:nw.dmg,hitTimer:0,active:true,lifeTimer:4.5})}}
+  else if(opt.type==="skill"){const ex=player.skills.find(s=>s.id===opt.id);if(ex){ex.lvl++;ex.dmg*=1.3}else player.skills.push({...opt,lvl:1,timer:0})}
+  else{const ex=player.passives.find(p=>p.id===opt.id);if(ex)ex.lvl++;else player.passives.push({...opt,lvl:1});if(opt.id==="p_hp"){player.maxHp+=30;player.hp=Math.min(player.maxHp,player.hp+30)}if(opt.id==="p_mspeed")player.speed*=1.15}
+  updateHUD();document.getElementById("level-modal").style.display="none";gameState="PLAYING";
+}
+
+function toggleStatusModal(){
+  const m=document.getElementById("status-modal"),cm=document.getElementById("surrender-confirm-modal");
+  if(gameState==="PLAYING"){gameState="PAUSED";refreshStatusModalContent();m.style.display="flex"}
+  else if(gameState==="PAUSED"){cm.style.display="none";m.style.display="none";gameState="PLAYING"}
+}
+const openSurrenderConfirm=()=>{if(gameState==="PAUSED")document.getElementById("surrender-confirm-modal").style.display="flex"};
+const closeSurrenderConfirm=()=>document.getElementById("surrender-confirm-modal").style.display="none";
+const confirmSurrender=()=>{closeSurrenderConfirm();document.getElementById("status-modal").style.display="none";triggerGameOver(true)};
+
+function refreshStatusModalContent(){
+  const eqList=document.getElementById("equipped-list");
+  const recList=document.getElementById("recipe-list");
+  const isEn=currentUiLang==="en";
+
+  if(eqList){
+    const combined=[
+      ...player.weapons.map(w=>({icon:w.icon,label:`${isEn?"Weapon":"무기"} · ${getItemName(w)} (Lv.${w.lvl})`})),
+      ...player.skills.map(s=>({icon:s.icon,label:`${isEn?"Skill":"스킬"} · ${getItemName(s)} (Lv.${s.lvl})`})),
+      ...player.passives.map(p=>({icon:p.icon,label:`${isEn?"Passive":"패시브"} · ${getItemName(p)} (Lv.${p.lvl})`}))
+    ];
+    eqList.innerHTML=combined.length
+      ?combined.map(it=>`<div class="equipped-item"><span style="font-size:1.25rem">${it.icon}</span><span>${escapeHtml(it.label)}</span></div>`).join("")
+      :`<div style="color:#9d8ec4;font-size:.82rem">${isEn?"No equipped items yet.":"장착된 항목이 없습니다."}</div>`;
+  }
+
+  if(recList){
+    recList.innerHTML=EVOLVED_WEAPONS.map(evo=>{
+      const baseW=ALL_WEAPONS.find(w=>w.id===evo.req);
+      const baseP=ALL_PASSIVES.find(p=>p.id===evo.reqP);
+      const curW=player.weapons.find(w=>w.id===evo.req)||(player.weapons.some(w=>w.id===evo.id)?{lvl:6}:{lvl:0});
+      const curP=player.passives.find(p=>p.id===evo.reqP)||{lvl:0};
+      const ready=(curW.lvl>=5&&curP.lvl>=5)||player.weapons.some(w=>w.id===evo.id);
+      const wLabel=baseW?`${baseW.icon} ${getItemName(baseW)} Lv.${Math.min(5,curW.lvl)}/5`:evo.req;
+      const pLabel=baseP?`${baseP.icon} ${getItemName(baseP)} Lv.${Math.min(5,curP.lvl)}/5`:evo.reqP;
+      return `<div class="recipe-row ${ready?"recipe-ready":""}">
+        <div><b>${evo.icon} ${getItemName(evo)}</b> <span style="color:#c8b8eb">(${wLabel} + ${pLabel})</span></div>
+        <div style="font-size:.76rem;color:#d8c3ff">${getItemDesc(evo)}</div>
+      </div>`;
+    }).join("");
+  }
+}
+
+function selectChar(idx){
+  const validIdx=[0,1,2,4].includes(idx)?idx:0;
+  selectedCharIndex=validIdx;
+  document.querySelectorAll(".char-card").forEach(c=>{
+    const oc=c.getAttribute("onclick")||"";
+    const m=oc.match(/selectChar\((\d+)\)/);
+    const cardJob=m?Number(m[1]):-1;
+    c.classList.toggle("selected",cardJob===validIdx);
+  });
+  const names=getLocalizedCharNames();
+  const pName=document.getElementById("player-name");
+  if(pName)pName.textContent=names[validIdx]||names[0];
+}
+window.selectChar=selectChar;
+function setupPlayerForRun(){
+  const job=getActiveJobIndex();
+  const hpByJob={0:160,1:110,2:120,4:135};
+  const weaponIdByJob={0:"sword",1:"wand",2:"bow",4:"vampire_boomerang"};
+  const baseHp=hpByJob[job]||160;
+
+  player.x=0;
+  player.y=0;
+  player.radius=18;
+  player.speed=3.1;
+  player.maxHp=baseHp;
+  player.hp=baseHp;
+  player.exp=0;
+  player.maxExp=10;
+  player.level=1;
+  player.facing=1;
+  player.animTimer=0;
+  player.isMoving=false;
+  player.swingAnim=0;
+  player.castAnim=0;
+  player.swordAnim=0;
+  player.bowAnim=0;
+  player.wandAnim=0;
+  player.axeAnim=0;
+  player.activeMotion="none";
+  player.screenShake=0;
+  player.ultCd=25;
+  player.ultTimer=player.ultCd;
+  player.skills=[];
+  player.passives=[];
+
+  const starterTpl=ALL_WEAPONS.find(w=>w.id===(weaponIdByJob[job]||"sword"))||ALL_WEAPONS[0];
+  player.weapons=[{...starterTpl,lvl:1,timer:0}];
+
+  gameTime=0;
+  waveNumber=1;
+  waveBannerTimer=2.0;
+  bossWarningTimer=0;
+  killCount=0;
+  bonusScorePoints=0;
+  knightUltBlackoutTimer=0;
+  knightUltBlackoutMax=0;
+  knightUltBladeSpawnTimer=0;
+  knightUltSlashes=[];
+  timeSlowTimer=0;
+  vampireUltHitsRemaining=0;
+  vampireUltHitTimer=0;
+  setRouletteModalVisible(false);
+  bossArenaBarrier=null;
+  currentBoss=null;
+  bossWaveTriggeredSet=new Set();
+  lastPoolWave=0;
+  activeWaveMonsterPool=[];
+  lastSpawnedKind=null;
+  sameKindStreak=0;
+
+  enemies=[];
+  projectiles=[];
+  orbitals=[];
+  gems=[];
+  items=[];
+  effects=[];
+  pools=[];
+  damageTexts=[];
+  activeBlackholes=[];
+  activeMagicCircles=[];
+  activeArrowShadows=[];
+  lightningChains=[];
+  shieldPulseTimer=0;
+  shieldPulseRing=0;
+
+  const names=getLocalizedCharNames();
+  const displayName=names[job]||names[0];
+  const pNameEl=document.getElementById("player-name");
+  if(pNameEl)pNameEl.textContent=displayName;
+  const waveBadge=document.getElementById("wave-badge");
+  if(waveBadge)waveBadge.innerText="🌀 WAVE 1";
+  const ultBar=document.getElementById("ult-bar");
+  if(ultBar)ultBar.style.width="100%";
+  const bossHpCont=document.getElementById("boss-hp-container");
+  if(bossHpCont)bossHpCont.style.display="none";
+  const bossWarn=document.getElementById("boss-warning-banner");
+  if(bossWarn)bossWarn.style.display="none";
+
+  updateHUD();
+}
+
+function startGame(){
+  audio.init();
+  setupPlayerForRun();
+  document.getElementById("title-screen").style.display="none";
+  document.getElementById("gameover-modal").style.display="none";
+  document.getElementById("level-modal").style.display="none";
+  document.getElementById("status-modal").style.display="none";
+  gameState="PLAYING";
+  lastFrameTime=performance.now();
+  if(!animRequestId)animRequestId=requestAnimationFrame(gameLoop);
+}
+
+function triggerGameOver(isSurrender=false){
+  if(gameState==="GAMEOVER")return;
+  gameState="GAMEOVER";
+  const job=getActiveJobIndex();
+  const jobNames={0:"기사",1:"마법사",2:"궁수",4:"공허의 뱀파이어"};
+  const nickInput=document.getElementById("ranking-nickname-input");
+  const typedNick=(nickInput?nickInput.value:"").trim();
+  const fallbackName=getLocalizedCharNames()[job]||"기사";
+  const entryName=typedNick||fallbackName;
+  const finalScore=getCurrentScore();
+
+  submitRankingEntry({
+    playerId:CURRENT_PLAYER_ID,
+    name:entryName,
+    job:jobNames[job]||"기사",
+    wave:waveNumber,
+    time:Math.floor(gameTime),
+    kills:killCount,
+    score:finalScore
+  });
+
+  const statsEl=document.getElementById("gameover-stats");
+  if(statsEl){
+    const isEn=currentUiLang==="en";
+    const statusText=isSurrender?(isEn?"Abandoned":"포기함"):(isEn?"Defeated":"전투 불능");
+    statsEl.innerHTML=isEn
+      ?`${statusText} · Wave <b>${waveNumber}</b> · Survived <b>${formatTimeSec(gameTime)}</b><br>Kills: <b>${killCount}</b> · Final Score: <b>${finalScore.toLocaleString()}</b>`
+      :`${statusText} · 웨이브 <b>${waveNumber}</b> · 생존 시간 <b>${formatTimeSec(gameTime)}</b><br>처치 수: <b>${killCount}</b> · 최종 점수: <b>${finalScore.toLocaleString()}</b>`;
+  }
+
+  syncNicknameInputs(entryName);
+  renderRankingTables();
+  document.getElementById("gameover-modal").style.display="flex";
+}
+
+function restartGameSameChar(){
+  startGame();
+}
+
+function returnToTitle(){
+  gameState="TITLE";
+  document.getElementById("gameover-modal").style.display="none";
+  document.getElementById("level-modal").style.display="none";
+  document.getElementById("status-modal").style.display="none";
+  document.getElementById("boss-hp-container").style.display="none";
+  document.getElementById("boss-warning-banner").style.display="none";
+  document.getElementById("title-screen").style.display="flex";
+  renderRankingTables();
+  fetchOnlineRankings();
+}
+
+function renderPreviewIntoBox(boxEl,imgObj,fallbackLabel){
+  if(!boxEl)return;
+  if(imgObj&&imgObj.src){
+    const thumb=new Image();
+    thumb.src=imgObj.src;
+    thumb.style.width="100%";
+    thumb.style.height="100%";
+    thumb.style.objectFit="cover";
+    boxEl.innerHTML="";
+    boxEl.appendChild(thumb);
+  }else{
+    boxEl.textContent=fallbackLabel;
+  }
+}
+
+function refreshSkinModalPreviews(job){
+  const isEn=currentUiLang==="en";
+  const sk=charSkinsByJob[job]||{};
+  renderPreviewIntoBox(document.getElementById("custom-preview"),sk.sprite,isEn?"Hero Skin":"캐릭터");
+  renderPreviewIntoBox(document.getElementById("custom-photo-preview"),sk.photo,isEn?"My Photo":"내 사진");
+}
+
+function onSkinTargetJobChange(val){
+  const parsed=Number(val);
+  const job=[0,1,2,4].includes(parsed)?parsed:getActiveJobIndex();
+  selectChar(job);
+  refreshSkinModalPreviews(job);
+}
+
+const openCustomModal=()=>{
+  gameState="CUSTOMIZING";
+  const targetJob=getActiveJobIndex();
+  const titleScreen=document.getElementById("title-screen");
+  if(titleScreen)titleScreen.style.display="none";
+  const modal=document.getElementById("custom-modal");
+  const jobSelect=document.getElementById("custom-job-select");
+  const fileInput=document.getElementById("custom-file-input");
+  const photoInput=document.getElementById("custom-photo-input");
+  if(jobSelect)jobSelect.value=String(targetJob);
+  if(fileInput)fileInput.value="";
+  if(photoInput)photoInput.value="";
+  refreshSkinModalPreviews(targetJob);
+  if(modal)modal.style.display="flex";
+};
+const closeCustomModal=()=>{
+  const modal=document.getElementById("custom-modal");
+  if(modal)modal.style.display="none";
+  const titleScreen=document.getElementById("title-screen");
+  if(titleScreen)titleScreen.style.display="flex";
+  gameState="TITLE";
+  updateAllCharCardAvatars();
+};
+function clearCustomImage(kind){
+  const jobSelect=document.getElementById("custom-job-select");
+  const job=[0,1,2,4].includes(Number(jobSelect?.value))?Number(jobSelect.value):getActiveJobIndex();
+  const sk=charSkinsByJob[job];
+  if(!sk)return;
+  if(kind==="photo"){
+    sk.photo=null;
+    sk.photoData="";
+    const inp=document.getElementById("custom-photo-input");if(inp)inp.value="";
+  }else{
+    sk.sprite=null;
+    sk.spriteData="";
+    const inp=document.getElementById("custom-file-input");if(inp)inp.value="";
+  }
+  saveCustomCharProfile();
+  refreshSkinModalPreviews(job);
+  updateAllCharCardAvatars();
+}
+function handleCustomImageUpload(e,kind="sprite"){
+  const f=e&&e.target&&e.target.files&&e.target.files[0];
+  if(!f)return;
+  const jobSelect=document.getElementById("custom-job-select");
+  const targetJob=[0,1,2,4].includes(Number(jobSelect?.value))?Number(jobSelect.value):getActiveJobIndex();
+  const r=new FileReader();
+  r.onload=ev=>{
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement("canvas");
+      c.width=128;c.height=128;
+      const g=c.getContext("2d");
+      const side=Math.min(img.width||128,img.height||128);
+      const sx=Math.max(0,((img.width||128)-side)/2);
+      const sy=Math.max(0,((img.height||128)-side)/2);
+      g.drawImage(img,sx,sy,side,side,0,0,128,128);
+      const compactUrl=c.toDataURL("image/png",0.88);
+      const resizedImg=new Image();
+      resizedImg.onload=()=>{
+        const sk=charSkinsByJob[targetJob];
+        if(!sk)return;
+        if(kind==="photo"){
+          sk.photo=resizedImg;
+          sk.photoData=compactUrl;
+        }else{
+          sk.sprite=resizedImg;
+          sk.spriteData=compactUrl;
+        }
+        saveCustomCharProfile();
+        refreshSkinModalPreviews(targetJob);
+        updateAllCharCardAvatars();
+      };
+      resizedImg.src=compactUrl;
+    };
+    img.src=ev.target.result;
+  };
+  r.readAsDataURL(f);
+}
+
+function confirmCustomChar(){
+  const jobSelect=document.getElementById("custom-job-select");
+  const targetJob=[0,1,2,4].includes(Number(jobSelect?.value))?Number(jobSelect.value):getActiveJobIndex();
+  const sk=charSkinsByJob[targetJob]||{};
+  customJobIndex=targetJob;
+  customImageObj=sk.sprite||null;
+  customPhotoObj=sk.photo||null;
+  saveCustomCharProfile();
+  selectChar(targetJob);
+  updateAllCharCardAvatars();
+  closeCustomModal();
+}
+
+function spawnDamageText(x,y,text){
+  damageTexts.push({x,y,text:String(text),alpha:1});
+}
+
+function getJobWeaponPalette(job){
+  if(job===1)return{main:"#a855f7",core:"#f3e8ff",glow:"#c084fc",trail:"rgba(168,85,247,"};
+  if(job===2)return{main:"#10b981",core:"#d1fae5",glow:"#34d399",trail:"rgba(16,185,129,"};
+  if(job===4)return{main:"#f43f5e",core:"#ffe4e6",glow:"#fb7185",trail:"rgba(244,63,94,"};
+  return{main:"#8b5cf6",core:"#f5f3ff",glow:"#a78bfa",trail:"rgba(139,92,246,"};
+}
+
+function getActiveWeaponPalette(wType){
+  if(wType&&wType.includes("wand"))return getJobWeaponPalette(1);
+  if(wType&&wType.includes("bow"))return getJobWeaponPalette(2);
+  if(wType&&wType.includes("vampire"))return getJobWeaponPalette(4);
+  return getJobWeaponPalette(0);
+}
+
+function drawMagicCircle(x,y,radius,rot=0,alpha=0.85){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(rot);
+  ctx.globalAlpha=Math.max(0.05,Math.min(1,alpha));
+  ctx.strokeStyle="#e2d4ff";
+  ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle="#a855f7";
+  ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(0,0,radius*0.72,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();
+  for(let i=0;i<6;i++){
+    const a=(Math.PI*2/6)*i;
+    const px=Math.cos(a)*radius*0.85,py=Math.sin(a)*radius*0.85;
+    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();ctx.stroke();
+  ctx.restore();
+}
+
+function drawBlueLightning(x1,y1,x2,y2,alpha=1){
+  ctx.save();
+  ctx.globalAlpha=Math.max(0.05,Math.min(1,alpha));
+  const dist=Math.hypot(x2-x1,y2-y1)||1;
+  const segs=Math.max(6,Math.min(14,Math.floor(dist/22)));
+  const dx=(x2-x1)/segs,dy=(y2-y1)/segs;
+  const nx=-dy/dist,ny=dx/dist;
+  const pts=[{x:x1,y:y1}];
+  const branches=[];
+
+  for(let i=1;i<segs;i++){
+    const env=Math.sin((i/segs)*Math.PI);
+    const jit=(Math.random()-.5)*28*(0.35+env*0.85);
+    const px=x1+dx*i+nx*jit;
+    const py=y1+dy*i+ny*jit;
+    pts.push({x:px,y:py});
+
+    // 사실적인 분기 스파크(가지 번개) 생성
+    if(i%2===1&&Math.random()<0.65){
+      const bAng=Math.atan2(y2-y1,x2-x1)+(Math.random()>.5?0.65:-0.65)+(Math.random()-.5)*0.3;
+      const bLen=16+Math.random()*22;
+      branches.push([
+        {x:px,y:py},
+        {x:px+Math.cos(bAng)*bLen*0.55+(Math.random()-.5)*6,y:py+Math.sin(bAng)*bLen*0.55+(Math.random()-.5)*6},
+        {x:px+Math.cos(bAng)*bLen,y:py+Math.sin(bAng)*bLen}
+      ]);
+    }
+  }
+  pts.push({x:x2,y:y2});
+
+  // 외곽 푸른 글로우 아우라
+  ctx.strokeStyle="#0284c7";ctx.lineWidth=11;ctx.shadowColor="#38bdf8";ctx.shadowBlur=24;ctx.globalAlpha=alpha*0.38;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+
+  // 중간 전기 코어
+  ctx.strokeStyle="#38bdf8";ctx.lineWidth=4.6;ctx.shadowColor="#7dd3fc";ctx.shadowBlur=14;ctx.globalAlpha=alpha*0.88;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+
+  // 고전압 백청색 중심 섬광
+  ctx.strokeStyle="#f0f9ff";ctx.lineWidth=1.8;ctx.shadowBlur=6;ctx.globalAlpha=alpha;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+
+  // 분기 스파크 렌더링
+  branches.forEach(br=>{
+    ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.2;ctx.globalAlpha=alpha*0.72;
+    ctx.beginPath();br.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+    ctx.strokeStyle="#e0f2fe";ctx.lineWidth=1;ctx.globalAlpha=alpha*0.9;
+    ctx.beginPath();br.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  });
+
+  // 착탄 전기 스파크 링
+  ctx.strokeStyle="#7dd3fc";ctx.lineWidth=2;ctx.globalAlpha=alpha*0.85;
+  ctx.beginPath();ctx.arc(x2,y2,8+Math.random()*7,0,Math.PI*2);ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawRealisticBlade(len=52,width=9){
+  ctx.fillStyle="#ffffff";ctx.strokeStyle="#3b1d6e";ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(0,-width*.45);ctx.lineTo(len*.78,-width*.52);ctx.lineTo(len,0);ctx.lineTo(len*.78,width*.52);ctx.lineTo(0,width*.45);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.strokeStyle="#7b2cbf";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(len*.82,0);ctx.stroke();
+  ctx.fillStyle="#241042";ctx.fillRect(-3,-width*1.1,5,width*2.2);
+  ctx.fillStyle="#120821";ctx.fillRect(-13,-2.5,10,5);
+}
+
+function drawSharpCrescentSlash(x,y,angle,radius,progress,isEvo=false){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+  const spread=isEvo?Math.PI*.74:Math.PI*.58;
+  const tailSteps=6;
+  for(let t=tailSteps;t>=1;t--){
+    const ratio=t/tailSteps;
+    const sweepStart=-spread+(1-ratio)*.28;
+    const sweepEnd=spread-(1-ratio)*.14;
+    const r=radius*(.86+ratio*.14);
+    const grad=ctx.createLinearGradient(0,-r,r,r);
+    grad.addColorStop(0,`rgba(123,44,191,${progress*ratio*.12})`);
+    grad.addColorStop(.55,`rgba(199,155,255,${progress*ratio*.42})`);
+    grad.addColorStop(1,`rgba(255,255,255,${progress*ratio*.62})`);
+    ctx.beginPath();ctx.arc(0,0,r,sweepStart,sweepEnd);
+    ctx.lineWidth=(isEvo?14:10)*progress*ratio;ctx.lineCap="round";
+    ctx.strokeStyle=grad;ctx.shadowColor="#c79bff";ctx.shadowBlur=14*ratio;ctx.stroke();
+  }
+  const edgeGrad=ctx.createLinearGradient(0,-radius,radius,radius);
+  edgeGrad.addColorStop(0,"rgba(155,93,229,0)");
+  edgeGrad.addColorStop(.5,`rgba(226,212,255,${progress*.72})`);
+  edgeGrad.addColorStop(1,`rgba(255,255,255,${progress*.95})`);
+  ctx.beginPath();ctx.arc(0,0,radius,-spread,spread);
+  ctx.lineWidth=2.6*progress;ctx.lineCap="round";ctx.strokeStyle=edgeGrad;ctx.stroke();
+  ctx.restore();
+}
+
+function drawGiantAxeBody(x,y,angle,scale=1.5,alpha=1,pal=null){
+  const p=pal||getJobWeaponPalette(getActiveJobIndex());
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.globalAlpha=alpha;
+  ctx.fillStyle="#241140";ctx.strokeStyle="#0d051a";ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.roundRect(-29,-3.2,52,6.4,2.8);ctx.fill();ctx.stroke();
+  ctx.fillStyle=p.main;ctx.beginPath();ctx.moveTo(-29,-4.5);ctx.lineTo(-35,0);ctx.lineTo(-29,4.5);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle=p.core;ctx.lineWidth=1.4;
+  for(let gx=-22;gx<=-11;gx+=4.2){ctx.beginPath();ctx.moveTo(gx,-3.1);ctx.lineTo(gx+2.2,3.1);ctx.stroke()}
+  ctx.fillStyle="#1a0c30";ctx.fillRect(-10,-3.8,3.2,7.6);ctx.strokeRect(-10,-3.8,3.2,7.6);
+  ctx.save();ctx.shadowColor=p.glow;ctx.shadowBlur=15;ctx.fillStyle=p.main;ctx.strokeStyle="#120821";ctx.lineWidth=1.8;
+  ctx.beginPath();ctx.moveTo(7,-4.2);ctx.quadraticCurveTo(13,-17,22,-27);ctx.quadraticCurveTo(34,-25,41,-13);ctx.quadraticCurveTo(45,0,41,13);ctx.quadraticCurveTo(33,24,20,25);ctx.quadraticCurveTo(13,15,7,4.2);ctx.closePath();
+  ctx.fill();ctx.stroke();ctx.restore();
+  const bevelGrad=ctx.createLinearGradient(8,-22,40,22);
+  bevelGrad.addColorStop(0,"rgba(255,255,255,.88)");bevelGrad.addColorStop(.55,p.core);bevelGrad.addColorStop(1,"rgba(18,8,33,.28)");
+  ctx.fillStyle=bevelGrad;ctx.beginPath();ctx.moveTo(11,-3.2);ctx.quadraticCurveTo(16,-14,23,-22);ctx.quadraticCurveTo(32,-20,37,-10);ctx.quadraticCurveTo(40,0,37,10);ctx.quadraticCurveTo(31,19,21,20);ctx.quadraticCurveTo(15,12,11,3.2);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="#1b0c36";ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(15,-2);ctx.quadraticCurveTo(25,-9,33,-4);ctx.moveTo(15,2);ctx.quadraticCurveTo(25,9,33,4);ctx.stroke();
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(22,-26.5);ctx.quadraticCurveTo(44.5,0,20,24.5);ctx.stroke();
+  ctx.fillStyle="#1c0d36";ctx.strokeStyle=p.core;ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(4,-5.5,8.5,11,2);ctx.fill();ctx.stroke();
+  ctx.fillStyle=p.main;ctx.beginPath();ctx.moveTo(6,-5.5);ctx.lineTo(8.5,-11.5);ctx.lineTo(11,-5.5);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(8.2,-2.6,1.25,0,Math.PI*2);ctx.arc(8.2,2.6,1.25,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+function drawAxeAfterimageTrail(cx,cy,startAng,endAng,radius,progress,isEvo=false,pal=null){
+  const p=pal||getJobWeaponPalette(getActiveJobIndex());
+  ctx.save();ctx.translate(cx,cy);const steps=7;
+  for(let i=0;i<steps;i++){
+    const t=i/steps;
+    const a=startAng+(endAng-startAng)*t;
+    drawGiantAxeBody(Math.cos(a)*radius*0.55,Math.sin(a)*radius*0.55,a,isEvo?1.45:1.25,progress*(1-t)*0.35,p);
+  }
+  ctx.restore();
+}
+
+function drawDaggerShape(x,y,angle,scale=1,alpha=1){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.globalAlpha=alpha;
+  ctx.fillStyle="#ffffff";ctx.strokeStyle="#7b2cbf";ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(2,-4.5);ctx.lineTo(-4,-2.5);ctx.lineTo(-10,-6);ctx.lineTo(-7,0);ctx.lineTo(-10,6);ctx.lineTo(-4,2.5);ctx.lineTo(2,4.5);ctx.closePath();
+  ctx.fill();ctx.stroke();ctx.restore();
+}
+
+function drawVoidBoomerangShape(x,y,rot,scale=1,alpha=1,isEvo=false,isVamp=false){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(scale,scale);ctx.globalAlpha=alpha;
+  ctx.fillStyle=isVamp?(isEvo?"#ff6b8b":"#f43f5e"):(isEvo?"#e2d4ff":"#ffffff");
+  ctx.strokeStyle=isVamp?"#881337":"#6a2ee8";
+  ctx.lineWidth=1.8;
+  if(isVamp){ctx.shadowColor="#f43f5e";ctx.shadowBlur=12}
+  ctx.beginPath();
+  ctx.moveTo(-18,-6);ctx.quadraticCurveTo(0,-20,20,-4);ctx.quadraticCurveTo(4,-4,-12,12);ctx.quadraticCurveTo(-16,4,-18,-6);
+  ctx.closePath();ctx.fill();ctx.stroke();
+  if(isVamp){
+    ctx.fillStyle="#ffe4e6";ctx.beginPath();ctx.arc(0,0,3.2,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBlueLightning(x1,y1,x2,y2){
+  ctx.save();
+  const segs=7,dx=(x2-x1)/segs,dy=(y2-y1)/segs,pts=[{x:x1,y:y1}];
+  for(let i=1;i<segs;i++){
+    const nx=-dy,ny=dx,len=Math.hypot(nx,ny)||1,jit=(Math.random()-.5)*22;
+    pts.push({x:x1+dx*i+(nx/len)*jit,y:y1+dy*i+(ny/len)*jit});
+  }
+  pts.push({x:x2,y:y2});
+  ctx.strokeStyle="#00b4ff";ctx.lineWidth=7;ctx.shadowColor="#00d8ff";ctx.shadowBlur=18;ctx.globalAlpha=.55;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=2.5;ctx.globalAlpha=.98;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpikyPulseRing(cx,cy,radius,phase,alpha=.85,color="#e2d4ff"){
+  ctx.save();ctx.translate(cx,cy);ctx.globalAlpha=alpha;
+  const spikes=18;ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.shadowColor="#9b5de5";ctx.shadowBlur=10;
+  ctx.beginPath();
+  for(let i=0;i<=spikes*2;i++){
+    const a=Math.PI/spikes*i,spikeLift=i%2===0?(Math.sin(phase+i*.6)*.5+.5)*12:0,r=radius+spikeLift;
+    const px=Math.cos(a)*r,py=Math.sin(a)*r;
+    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();ctx.stroke();ctx.restore();
+}
+
+function drawVoidBlackhole(bh){
+  ctx.save();ctx.translate(bh.x,bh.y);
+  const lifeRatio=bh.maxLife?Math.max(0,bh.life/bh.maxLife):1;
+  const scaleFade=lifeRatio<0.2?(lifeRatio/0.2):(lifeRatio>0.85?0.65+((1-lifeRatio)/0.15)*0.35:1);
+  ctx.scale(scaleFade,scaleFade);
+
+  const grad=ctx.createRadialGradient(0,0,4,0,0,155);
+  grad.addColorStop(0,"rgba(5,2,14,.99)");grad.addColorStop(.32,"rgba(76,29,149,.75)");grad.addColorStop(.72,"rgba(155,93,229,.22)");grad.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,155,0,Math.PI*2);ctx.fill();
+
+  // 빨려들어가는 나선형 흡입 스트림(안쪽으로 수렴하는 궤적)
+  ctx.save();ctx.rotate(bh.rot);
+  for(let arm=0;arm<4;arm++){
+    ctx.save();ctx.rotate(Math.PI/2*arm);
+    for(let s=0;s<5;s++){
+      const phase=((bh.rot*0.45)+s*0.2)%1;
+      const rad=145*(1-phase)+14;
+      const ang=phase*3.4;
+      const sx=Math.cos(ang)*rad,sy=Math.sin(ang)*rad;
+      ctx.fillStyle=`rgba(226,212,255,${(1-phase)*0.75})`;
+      ctx.beginPath();ctx.arc(sx,sy,2.2+(1-phase)*2.2,0,Math.PI*2);ctx.fill();
+    }
+    ctx.strokeStyle="rgba(226,212,255,.68)";ctx.lineWidth=2.2;
+    ctx.beginPath();for(let t=0;t<=18;t++){const rad=12+t*5.5,a=t*.36,px=Math.cos(a)*rad,py=Math.sin(a)*rad;if(t===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}
+    ctx.stroke();ctx.restore();
+  }
+  ctx.restore();
+
+  // 중심부로 가속되며 빨려들어가는 입자들(가까워질수록 밝고 길게 늘어짐)
+  bh.particles.forEach(pt=>{
+    const prox=Math.max(0,Math.min(1,1-pt.dist/230));
+    const px=Math.cos(pt.angle)*pt.dist,py=Math.sin(pt.angle)*pt.dist;
+    const tailX=Math.cos(pt.angle-0.22)*(pt.dist+10+prox*14);
+    const tailY=Math.sin(pt.angle-0.22)*(pt.dist+10+prox*14);
+    ctx.strokeStyle=pt.color;ctx.lineWidth=pt.size*(0.6+prox*0.7);ctx.globalAlpha=0.45+prox*0.55;
+    ctx.beginPath();ctx.moveTo(tailX,tailY);ctx.lineTo(px,py);ctx.stroke();
+    ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(px,py,pt.size*(0.7+prox*0.5),0,Math.PI*2);ctx.fill();
+  });
+  ctx.globalAlpha=1;
+
+  ctx.fillStyle="#05030b";ctx.strokeStyle="#ffffff";ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(0,0,20,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+
+function drawRollingCrystal(orb){
+  ctx.save();ctx.translate(orb.x,orb.y);
+  const glow=ctx.createRadialGradient(0,0,2,0,0,orb.radius*2.8);
+  glow.addColorStop(0,"rgba(255,255,255,.95)");glow.addColorStop(.45,"rgba(184,146,255,.55)");glow.addColorStop(1,"rgba(226,212,255,0)");
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,orb.radius*2.8,0,Math.PI*2);ctx.fill();
+  ctx.rotate(orb.roll||0);ctx.fillStyle="#ffffff";ctx.strokeStyle="#7b2cbf";ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,0,orb.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.strokeStyle="#4c1d95";ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(-orb.radius*.75,0);ctx.lineTo(orb.radius*.75,0);ctx.moveTo(0,-orb.radius*.75);ctx.lineTo(0,orb.radius*.75);ctx.stroke();
+  ctx.restore();
+}
+
+// Distinct visuals for all 30 monster kinds
+function drawVoidEnemy(e){
+  ctx.save();ctx.translate(e.x,e.y);
+  const b=Math.sin(e.animTimer)*3.5;
+  const baseFill=e.frozen>0?"#b8e9ff":(e.color||"#1b0f33");
+  const trimCol=e.accent||"#d8c3ff";
+
+  if(e.kind==="spider"||e.kind==="crawler"){
+    ctx.strokeStyle=trimCol;ctx.lineWidth=2.1;
+    for(let l=-1.5;l<=1.5;l+=1){
+      const sw=Math.sin(e.animTimer+l)*5;
+      ctx.beginPath();ctx.moveTo(-6,b+l*3);ctx.lineTo(-18,b+l*5+sw);ctx.lineTo(-23,b+l*7+6);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(6,b+l*3);ctx.lineTo(18,b+l*5-sw);ctx.lineTo(23,b+l*7+6);ctx.stroke();
+    }
+    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(0,b,e.radius*1.1,e.radius*.8,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }else if(e.kind==="wing"||e.kind==="bat"||e.kind==="moth"||e.kind==="wyrm"){
+    const flap=Math.sin(e.animTimer*1.5)*.65;
+    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=1.7;
+    ctx.save();ctx.translate(-6,b-2);ctx.rotate(-flap);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-24,-14);ctx.lineTo(-16,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    ctx.save();ctx.translate(6,b-2);ctx.rotate(flap);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(24,-14);ctx.lineTo(16,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    ctx.beginPath();ctx.arc(0,b,e.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }else if(e.kind==="golem"||e.kind==="brute"||e.kind==="totem"||e.kind==="horn"){
+    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=2.4;
+    ctx.beginPath();
+    for(let v=0;v<7;v++){const a=Math.PI*2/7*v,rad=e.radius*(.85+(v%2)*.2);if(v===0)ctx.moveTo(Math.cos(a)*rad,b+Math.sin(a)*rad);else ctx.lineTo(Math.cos(a)*rad,b+Math.sin(a)*rad)}
+    ctx.closePath();ctx.fill();ctx.stroke();
+  }else if(e.kind==="eye"||e.kind==="wisp"||e.kind==="jelly"){
+    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(0,b,e.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle=trimCol;ctx.beginPath();ctx.arc(0,b-1,e.radius*.45,0,Math.PI*2);ctx.fill();
+  }else{
+    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(0,b,e.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.strokeStyle=trimCol;ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.moveTo(-9,b+3);ctx.lineTo(9,b+4);ctx.stroke();
+  }
+
+  ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(-4.5,b-2,2.8,0,Math.PI*2);ctx.arc(4.5,b-2,2.8,0,Math.PI*2);ctx.fill();
+  const bw=e.radius*2;
+  ctx.fillStyle="rgba(8,5,18,.75)";ctx.fillRect(-bw/2,-e.radius-10,bw,4);
+  ctx.fillStyle=trimCol;ctx.fillRect(-bw/2,-e.radius-10,Math.max(0,e.hp/e.maxHp)*bw,4);
+  ctx.restore();
+}
+
+// Distinct visuals for the 10 bosses
+function drawDistinctBoss(boss){
+  const app=boss.appearance||BOSS_APPEARANCES[0];
+  ctx.save();ctx.translate(boss.x,boss.y);
+  const b=Math.sin(boss.animTimer)*6;
+
+  // Outer aura ring
+  ctx.strokeStyle=app.trim;ctx.lineWidth=2;ctx.globalAlpha=0.55;
+  ctx.beginPath();ctx.arc(0,b,boss.radius*1.18,0,Math.PI*2);ctx.stroke();
+  ctx.globalAlpha=1;
+
+  ctx.fillStyle=app.body;ctx.strokeStyle=app.trim;ctx.lineWidth=3;
+  if(app.shape==="monolith"||app.shape==="colossus"){
+    ctx.beginPath();ctx.roundRect(-boss.radius*0.82,b-boss.radius*0.95,boss.radius*1.64,boss.radius*1.9,14);ctx.fill();ctx.stroke();
+  }else if(app.shape==="crown"||app.shape==="sovereign"){
+    ctx.beginPath();ctx.arc(0,b,boss.radius*0.92,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle=app.trim;ctx.beginPath();ctx.moveTo(-24,b-boss.radius*0.82);ctx.lineTo(-14,b-boss.radius*1.32);ctx.lineTo(0,b-boss.radius*0.95);ctx.lineTo(14,b-boss.radius*1.32);ctx.lineTo(24,b-boss.radius*0.82);ctx.closePath();ctx.fill();
+  }else if(app.shape==="orb_ring"||app.shape==="hourglass_fiend"){
+    ctx.beginPath();ctx.ellipse(0,b,boss.radius*0.78,boss.radius*1.05,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }else{
+    ctx.beginPath();
+    for(let i=0;i<8;i++){const a=Math.PI*2/8*i,rad=boss.radius*(i%2===0?1.02:0.78);if(i===0)ctx.moveTo(Math.cos(a)*rad,b+Math.sin(a)*rad);else ctx.lineTo(Math.cos(a)*rad,b+Math.sin(a)*rad)}
+    ctx.closePath();ctx.fill();ctx.stroke();
+  }
+
+  ctx.fillStyle=app.eye;ctx.shadowColor=app.trim;ctx.shadowBlur=14;
+  ctx.beginPath();ctx.arc(-11,b-4,5.5,0,Math.PI*2);ctx.arc(11,b-4,5.5,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+function drawWeaponAttackOverlay(job,bounce){
+  const localAim=(player.facing===-1)?(Math.PI-(player.aimAngle||0)):(player.aimAngle||0);
+  const pal=getJobWeaponPalette(job);
+  if(player.activeMotion==="axe"&&player.axeAnim>0){
+    ctx.save();const prog=1-player.axeAnim;drawGiantAxeBody(16,bounce,-1.1+prog*2.2,1.25,player.axeAnim,pal);ctx.restore();return;
+  }
+  if(player.activeMotion==="sword"&&player.swordAnim>0){
+    ctx.save();const prog=1-player.swordAnim;ctx.translate(4,bounce+1);ctx.rotate(-1.35+prog*2.65);drawRealisticBlade(54,8.5);ctx.restore();return;
+  }
+  if(player.activeMotion==="bow"&&player.bowAnim>0){
+    ctx.save();const prog=1-player.bowAnim,pull=Math.sin(prog*Math.PI)*11,recoil=Math.sin(prog*Math.PI)*3.5;
+    ctx.translate(8-recoil,bounce+1);ctx.rotate(localAim);
+    const aimGrad=ctx.createLinearGradient(14,0,76,0);aimGrad.addColorStop(0,pal.trail+(player.bowAnim*.75)+")");aimGrad.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.strokeStyle=aimGrad;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(16,0);ctx.lineTo(74,0);ctx.stroke();
+    ctx.strokeStyle=pal.main;ctx.lineWidth=3.2;ctx.lineCap="round";ctx.beginPath();ctx.arc(7,0,18,-1.15,1.15);ctx.stroke();
+    ctx.strokeStyle=pal.core;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(7+18*Math.cos(-1.15),18*Math.sin(-1.15));ctx.lineTo(-4-pull,0);ctx.lineTo(7+18*Math.cos(1.15),18*Math.sin(1.15));ctx.stroke();
+    const arrowX=-4-pull+prog*18;ctx.strokeStyle=pal.core;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(arrowX,0);ctx.lineTo(arrowX+26,0);ctx.stroke();
+    ctx.fillStyle=pal.main;ctx.beginPath();ctx.moveTo(arrowX+32,0);ctx.lineTo(arrowX+22,-6);ctx.lineTo(24+arrowX,0);ctx.lineTo(arrowX+22,6);ctx.closePath();ctx.fill();ctx.restore();return;
+  }
+  if(player.activeMotion==="wand"&&player.wandAnim>0){
+    ctx.save();const prog=1-player.wandAnim,thrust=Math.sin(prog*Math.PI)*8;
+    ctx.translate(6+thrust,bounce-1);ctx.rotate(localAim);
+    ctx.strokeStyle=pal.main;ctx.lineWidth=3.5;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-10,6);ctx.lineTo(24,-4);ctx.stroke();
+    const orbR=5.5+Math.sin(prog*Math.PI)*4.5;
+    ctx.fillStyle=pal.core;ctx.shadowColor=pal.glow;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(26,-5,orbR,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    ctx.strokeStyle=pal.trail+(player.wandAnim*.85)+")";ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(26,-5,orbR+5+prog*6,0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
+}
+
+function drawRealisticVoidBackground(){
+  const tile=96,viewW=(canvas.width/viewScale)+tile*4,viewH=(canvas.height/viewScale)+tile*4;
+  const sx0=Math.floor((player.x-viewW*0.5)/tile)*tile,ex0=Math.ceil((player.x+viewW*0.5)/tile)*tile;
+  const sy0=Math.floor((player.y-viewH*0.5)/tile)*tile,ey0=Math.ceil((player.y+viewH*0.5)/tile)*tile;
+  ctx.fillStyle="#12141a";ctx.fillRect(sx0,sy0,ex0-sx0,ey0-sy0);
+  for(let x=sx0;x<ex0;x+=tile){
+    for(let y=sy0;y<ey0;y+=tile){
+      const hash=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;
+      const hash2=Math.abs(Math.sin(x*39.346+y*11.135)*24634.6345)%1;
+      ctx.fillStyle=hash>.65?"#1b1e26":(hash>.3?"#171a22":"#14171f");ctx.fillRect(x+2,y+2,tile-4,tile-4);
+      ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+3,y+tile-3);ctx.lineTo(x+3,y+3);ctx.lineTo(x+tile-3,y+3);ctx.stroke();
+      ctx.strokeStyle="rgba(0,0,0,0.65)";ctx.lineWidth=1.5;ctx.strokeRect(x+0.5,y+0.5,tile-1,tile-1);
+      if(hash2>0.48){
+        ctx.strokeStyle="rgba(0,0,0,0.42)";ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(x+tile*0.5,y+2);ctx.lineTo(x+tile*0.5,y+tile-2);ctx.moveTo(x+2,y+tile*0.5);ctx.lineTo(x+tile-2,y+tile*0.5);ctx.stroke();
+      }
+      if(hash>0.78){
+        const mx=x+20+((hash*53)%(tile-40)),my=y+20+((hash2*61)%(tile-40));
+        const mg=ctx.createRadialGradient(mx,my,1,mx,my,18);mg.addColorStop(0,"rgba(74,108,88,0.16)");mg.addColorStop(1,"rgba(74,108,88,0)");
+        ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,18,0,Math.PI*2);ctx.fill();
+      }
+      if(hash2>0.35){
+        const px=x+12+((hash*89)%(tile-24)),py=y+12+((hash2*97)%(tile-24));
+        ctx.fillStyle="rgba(203,213,225,0.14)";ctx.beginPath();ctx.arc(px,py,1.3,0,Math.PI*2);ctx.fill();
+      }
+    }
+  }
+}
+
+function drawBossArenaBarrier(){
+  if(!bossArenaBarrier||!bossArenaBarrier.active)return;
+  const x0=bossArenaBarrier.centerX-bossArenaBarrier.halfW;
+  const y0=bossArenaBarrier.centerY-bossArenaBarrier.halfH;
+  const w=bossArenaBarrier.halfW*2;
+  const h=bossArenaBarrier.halfH*2;
+  ctx.save();
+  ctx.strokeStyle="#ff6b9d";
+  ctx.lineWidth=5;
+  ctx.shadowColor="#e11d48";
+  ctx.shadowBlur=18;
+  ctx.strokeRect(x0,y0,w,h);
+
+  ctx.strokeStyle="rgba(255,255,255,0.55)";
+  ctx.lineWidth=1.5;
+  ctx.setLineDash([14,10]);
+  ctx.lineDashOffset=-gameTime*40;
+  ctx.strokeRect(x0+5,y0+5,w-10,h-10);
+  ctx.restore();
+}
+
+function renderGame(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();
+  const shakeAmp=player.screenShake*0.42,sx=(Math.random()-.5)*shakeAmp,sy=(Math.random()-.5)*shakeAmp;
+  ctx.translate(canvas.width/2,canvas.height/2);ctx.scale(viewScale,viewScale);ctx.translate(-player.x+sx,-player.y+sy);
+
+  drawRealisticVoidBackground();
+  drawBossArenaBarrier();
+
+  pools.forEach(p=>{
+    ctx.fillStyle=p.isEvo?"rgba(123,44,191,.34)":"rgba(76,29,149,.26)";
+    ctx.beginPath();ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);ctx.fill();
+    drawSpikyPulseRing(p.x,p.y,p.radius*.78,p.pulsePhase||0,.85,p.isEvo?"#ffffff":"#e2d4ff");
+    drawSpikyPulseRing(p.x,p.y,p.radius*.45,-(p.pulsePhase||0)*1.2,.65,"#b892ff");
+  });
+
+  if(player.skills.some(s=>s.id==="skill_shield")){
+    drawSpikyPulseRing(player.x,player.y,110,gameTime*7,.65,"#e2d4ff");
+    if(shieldPulseRing>0)drawSpikyPulseRing(player.x,player.y,110+(1-shieldPulseRing)*24,gameTime*10,shieldPulseRing,"#ffffff");
+  }
+
+  activeMagicCircles.forEach(mc=>drawMagicCircle(mc.x,mc.y,mc.radius,mc.rot||0,.9));
+  activeArrowShadows.forEach(as=>{
+    ctx.save();ctx.translate(as.x,as.y);ctx.fillStyle="rgba(226,212,255,.18)";ctx.beginPath();ctx.arc(0,0,48,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#ffffff";ctx.lineWidth=2;ctx.stroke();
+    ctx.restore();
+  });
+  lightningChains.forEach(lc=>{
+    const a=lc.maxLife?Math.max(0,lc.life/lc.maxLife):1;
+    drawBlueLightning(lc.x1,lc.y1,lc.x2,lc.y2,a);
+  });
+  activeBlackholes.forEach(drawVoidBlackhole);
+
+  gems.forEach((g,idx)=>{
+    const tier=waveNumber>=7?3:(waveNumber>=4?2:(waveNumber>=2?1:0)),sz=tier===3?11.5:(tier===2?10:(tier===1?8.2:6.6)),bob=Math.sin(gameTime*6.5+idx*1.3)*1.8;
+    const mainCol=tier===3?"#f472b6":(tier===2?"#38bdf8":(tier===1?"#4ade80":"#34d399")),edgeCol=tier===3?"#fce7f3":(tier===2?"#e0f2fe":(tier===1?"#dcfce7":"#a7f3d0"));
+    const glowCol=tier===3?"rgba(244,114,182,0.72)":(tier===2?"rgba(56,189,248,0.65)":(tier===1?"rgba(74,222,128,0.55)":"rgba(52,211,153,0.45)"));
+    ctx.save();ctx.translate(g.x,g.y+bob);
+    ctx.fillStyle="rgba(0,0,0,0.42)";ctx.beginPath();ctx.ellipse(0,sz*0.95,sz*0.72,sz*0.28,0,0,Math.PI*2);ctx.fill();
+    const aura=ctx.createRadialGradient(0,0,1,0,0,sz*1.85);aura.addColorStop(0,glowCol);aura.addColorStop(1,"rgba(0,0,0,0)");
+    ctx.fillStyle=aura;ctx.beginPath();ctx.arc(0,0,sz*1.85,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=mainCol;ctx.strokeStyle=edgeCol;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(0,-sz*1.15);ctx.lineTo(sz*0.82,0);ctx.lineTo(0,sz*1.15);ctx.lineTo(-sz*0.82,0);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="rgba(255,255,255,0.42)";ctx.beginPath();ctx.moveTo(0,-sz*1.15);ctx.lineTo(0,sz*1.15);ctx.lineTo(-sz*0.82,0);ctx.closePath();ctx.fill();
+    ctx.restore();
+  });
+  items.forEach(it=>{ctx.font="22px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(it.type==="magnet"?"🧲":it.type==="boss_chest"?"📦":"❤️",it.x,it.y)});
+
+  effects.forEach(ef=>{
+    if(ef.type==="arc_slash"){
+      drawSharpCrescentSlash(ef.x,ef.y,ef.angle,ef.radius,Math.max(0,ef.life/ef.maxLife),ef.isEvo);
+    }else if(ef.type==="twin_axe_slam"){
+      const pr=Math.max(0,ef.life/ef.maxLife),pal=ef.pal||getJobWeaponPalette(selectedCharIndex===3?customJobIndex:selectedCharIndex);
+      const slamRaw=Math.min(1,(1-pr)/0.55),slamEased=slamRaw*slamRaw*(3-2*slamRaw);
+      const bounceBack=pr<0.55?0:Math.sin(((0.55-pr)/0.55)*Math.PI)*10;
+      const sideOffset=Math.max(46,ef.radius*0.44),startLift=-92,slamDrop=26-bounceBack,curYOffset=startLift+(slamDrop-startLift)*slamEased;
+      const impactFlash=pr<=0.55&&pr>=0.32?1:0;
+      if(slamRaw>=0.72){
+        const shockAlpha=Math.min(1,(1-pr)*1.6);ctx.save();ctx.globalAlpha=shockAlpha;
+        [-1,1].forEach(side=>{
+          const gx=player.x+side*sideOffset,gy=player.y+24,gGrad=ctx.createLinearGradient(gx-34,gy,gx+34,gy);
+          gGrad.addColorStop(0,"rgba(255,255,255,0)");gGrad.addColorStop(0.5,pal.main);gGrad.addColorStop(1,"rgba(255,255,255,0)");
+          ctx.strokeStyle=gGrad;ctx.lineWidth=ef.isEvo?5:3.5;ctx.beginPath();ctx.moveTo(gx-34,gy);ctx.lineTo(gx+34,gy);ctx.stroke();
+        });ctx.restore();
+      }
+      [-1,1].forEach(side=>{
+        const ax=player.x+side*sideOffset,ay=player.y+curYOffset;
+        ctx.save();const trailGrad=ctx.createLinearGradient(ax,ay-56,ax,ay);
+        trailGrad.addColorStop(0,pal.trail+"0)");trailGrad.addColorStop(1,pal.trail+(pr*0.45)+")");
+        ctx.strokeStyle=trailGrad;ctx.lineWidth=ef.isEvo?14:10;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(ax,ay-56);ctx.lineTo(ax,ay);ctx.stroke();ctx.restore();
+        const slamAngle=side===1?(Math.PI*0.52-slamEased*0.14):(Math.PI*0.48+slamEased*0.14);
+        ctx.save();ctx.translate(ax,ay);ctx.scale(side,1);drawGiantAxeBody(0,0,slamAngle-(Math.PI*0.5),ef.isEvo?1.65:1.45,Math.min(1,pr*1.25+(impactFlash*0.15)),pal);ctx.restore();
+      });
+    }else if(ef.type==="sky_arrow_fall"){
+      const pr=Math.max(0,ef.life/ef.maxLife),pal=ef.pal||getJobWeaponPalette(2),fallProg=Math.min(1,Math.max(0,1-pr));
+      const curY=ef.y-360*(1-fallProg),curX=ef.x+45*(1-fallProg),ang=Math.atan2(ef.y-curY,ef.x-curX);
+      ctx.save();ctx.globalAlpha=Math.min(1,pr*1.3);
+      const tGrad=ctx.createLinearGradient(curX,curY,curX-Math.cos(ang)*95,curY-Math.sin(ang)*95);
+      tGrad.addColorStop(0,pal.core);tGrad.addColorStop(1,"rgba(85,239,196,0)");
+      ctx.strokeStyle=tGrad;ctx.lineWidth=4.5;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(curX,curY);ctx.lineTo(curX-Math.cos(ang)*95,curY-Math.sin(ang)*95);ctx.stroke();
+      ctx.translate(curX,curY);ctx.rotate(ang);ctx.fillStyle=pal.main;ctx.strokeStyle=pal.core;ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-6);ctx.lineTo(-4,0);ctx.lineTo(-8,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    }else if(ef.type==="single_meteor_drop"){
+    }else if(ef.type==="vampire_leech_burst"){
+      const pr=Math.max(0,ef.life/ef.maxLife);
+      const cx=player.x,cy=player.y;
+      const curR=ef.radius*(0.72+(1-pr)*0.28);
+      ctx.save();
+      const auraGrad=ctx.createRadialGradient(cx,cy,curR*0.12,cx,cy,curR);
+      auraGrad.addColorStop(0,`rgba(244,63,94,${pr*0.28})`);
+      auraGrad.addColorStop(0.68,`rgba(190,18,60,${pr*0.18})`);
+      auraGrad.addColorStop(1,"rgba(244,63,94,0)");
+      ctx.fillStyle=auraGrad;
+      ctx.beginPath();ctx.arc(cx,cy,curR,0,Math.PI*2);ctx.fill();
+
+      ctx.strokeStyle=`rgba(251,113,133,${pr*0.85})`;
+      ctx.lineWidth=3.5*pr;
+      ctx.beginPath();ctx.arc(cx,cy,curR,0,Math.PI*2);ctx.stroke();
+
+      // Subtle inner crimson blood-ring pulse
+      ctx.strokeStyle=`rgba(255,228,230,${pr*0.65})`;
+      ctx.lineWidth=2*pr;
+      ctx.beginPath();ctx.arc(cx,cy,curR*(0.45+(1-pr)*0.35),0,Math.PI*2);ctx.stroke();
+      ctx.restore();
+    }else if(ef.type==="wand_explosion"){
+      const pr=Math.max(0,ef.life/ef.maxLife),ex=1.25-pr*.35;ctx.save();ctx.translate(ef.x,ef.y);
+      drawMagicCircle(0,0,ef.radius*.55*ex,(1-pr)*4,pr*.75);ctx.beginPath();ctx.arc(0,0,ef.radius*ex,0,Math.PI*2);ctx.fillStyle=`rgba(184,146,255,${pr*.35})`;ctx.fill();ctx.lineWidth=4*pr;ctx.strokeStyle=`rgba(255,255,255,${pr})`;ctx.stroke();ctx.restore();
+    }else if(ef.type==="arrow_burst"){
+      const pr=Math.max(0,ef.life/ef.maxLife);ctx.save();ctx.translate(ef.x,ef.y);ctx.rotate(ef.angle);ctx.strokeStyle=`rgba(255,255,255,${pr})`;ctx.lineWidth=4*pr;ctx.beginPath();ctx.arc(0,0,ef.radius*(1.3-pr*.3),-.65,.65);ctx.stroke();ctx.restore();
+    }else if(ef.type==="lightning_arc_burst"){
+      const pr=Math.max(0,ef.life/ef.maxLife);
+      ctx.save();ctx.translate(ef.x,ef.y);ctx.globalAlpha=pr;
+      ctx.strokeStyle="#38bdf8";ctx.lineWidth=3*pr;ctx.beginPath();ctx.arc(0,0,ef.radius*(1.35-pr*0.4),0,Math.PI*2);ctx.stroke();
+      for(let k=0;k<6;k++){
+        const a=(Math.PI*2/6)*k+pr*2;
+        ctx.strokeStyle="#e0f2fe";ctx.lineWidth=2*pr;
+        ctx.beginPath();ctx.moveTo(Math.cos(a)*4,Math.sin(a)*4);ctx.lineTo(Math.cos(a)*ef.radius*0.85,Math.sin(a)*ef.radius*0.85);ctx.stroke();
+      }
+      ctx.restore();
+    }else if(ef.size){ctx.fillStyle=ef.color;ctx.beginPath();ctx.arc(ef.x,ef.y,ef.size,0,Math.PI*2);ctx.fill()}
+  });
+
+  orbitals.forEach(orb=>{if(orb.active)drawRollingCrystal(orb)});
+  enemies.forEach(drawVoidEnemy);
+  if(currentBoss)drawDistinctBoss(currentBoss);
+
+  projectiles.forEach(p=>{
+    if(p.type&&p.type.includes("dagger")){
+      const ang=Math.atan2(p.vy,p.vx),isEvo=p.type==="evo_dagger";
+      if(p.trail)p.trail.forEach((tr,idx)=>{const r=(idx+1)/p.trail.length;drawDaggerShape(tr.x,tr.y,ang,isEvo?1.15:.95,r*.38)});
+      drawDaggerShape(p.x,p.y,ang,isEvo?1.25:1,1);
+    }else if(p.type&&p.type.includes("boomerang")){
+      const isEvo=p.type.startsWith("evo_"),isVamp=p.type.includes("vampire");
+      if(p.trail)p.trail.forEach((tr,idx)=>{const r=(idx+1)/p.trail.length;drawVoidBoomerangShape(tr.x,tr.y,(tr.rot||0)-idx*.45,isEvo?1.25:.95,r*.34,isEvo,isVamp)});
+      drawVoidBoomerangShape(p.x,p.y,p.rotation||0,isEvo?1.35:1,1,isEvo,isVamp);
+    }else if(p.type&&p.type.includes("wand")){
+      const isEvo=p.type==="evo_wand",rr=isEvo?210:115,pal=getActiveWeaponPalette(p.type);
+      if(p.trail&&p.trail.length>1)for(let t=0;t<p.trail.length;t++){const ratio=(t+1)/p.trail.length;ctx.beginPath();ctx.arc(p.trail[t].x,p.trail[t].y,p.radius*ratio*.95,0,Math.PI*2);ctx.fillStyle=pal.trail+(ratio*.55)+")";ctx.fill()}
+      ctx.beginPath();ctx.arc(p.x,p.y,rr,0,Math.PI*2);ctx.fillStyle=pal.trail+".06)";ctx.fill();ctx.strokeStyle=pal.trail+".38)";ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([]);
+      drawMagicCircle(p.x,p.y,p.radius*1.9,gameTime*8,.65);
+      ctx.fillStyle=pal.main;ctx.shadowColor=pal.glow;ctx.shadowBlur=18;ctx.beginPath();ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=pal.core;ctx.beginPath();ctx.arc(p.x,p.y,p.radius*.42,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    }else if(p.type&&p.type.includes("bow")){
+      const ma=Math.atan2(p.vy,p.vx),isEvo=p.type==="evo_bow",pal=getActiveWeaponPalette(p.type);
+      if(p.trail&&p.trail.length>1)for(let t=0;t<p.trail.length;t++){const ratio=(t+1)/p.trail.length;ctx.beginPath();ctx.arc(p.trail[t].x,p.trail[t].y,p.radius*ratio*.75,0,Math.PI*2);ctx.fillStyle=pal.trail+(ratio*.38)+")";ctx.fill()}
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(ma);ctx.strokeStyle=pal.core;ctx.lineWidth=isEvo?4:3;ctx.beginPath();ctx.moveTo(-22,0);ctx.lineTo(14,0);ctx.stroke();
+      ctx.fillStyle=pal.main;ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(8,-6);ctx.lineTo(10,0);ctx.lineTo(8,6);ctx.closePath();ctx.fill();ctx.restore();
+    }else{ctx.fillStyle="#e2d4ff";ctx.beginPath();ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);ctx.fill()}
+  });
+
+  // Player character body & weapon overlay
+  ctx.save();ctx.translate(player.x,player.y);ctx.scale(player.facing,1);
+  if(selectedCharIndex===3&&(customImageObj||customPhotoObj)){
+    const bounce=Math.sin(player.animTimer)*(player.isMoving?4:2);
+    const job=customJobIndex;
+    ctx.fillStyle="rgba(0,0,0,.4)";ctx.beginPath();ctx.ellipse(0,16,18,6,0,0,Math.PI*2);ctx.fill();
+    // Prioritize uploaded personal photo if available, otherwise use custom character image
+    const activeArt=customPhotoObj||customImageObj;
+    ctx.save();
+    ctx.beginPath();ctx.arc(0,bounce,24,0,Math.PI*2);ctx.clip();
+    ctx.drawImage(activeArt,-24,bounce-24,48,48);
+    ctx.restore();
+    ctx.strokeStyle="#e2d4ff";ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.arc(0,bounce,24,0,Math.PI*2);ctx.stroke();
+    // If both personal photo and character image are uploaded, show the character sprite as a corner sub-badge
+    if(customPhotoObj&&customImageObj){
+      ctx.save();
+      ctx.beginPath();ctx.arc(16,bounce-16,9.5,0,Math.PI*2);ctx.clip();
+      ctx.drawImage(customImageObj,16-9.5,bounce-16-9.5,19,19);
+      ctx.restore();
+      ctx.strokeStyle="#ffffff";ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(16,bounce-16,9.5,0,Math.PI*2);ctx.stroke();
+    }
+    drawWeaponAttackOverlay(job,bounce);
+  }
+  else{
+    const bounce=Math.sin(player.animTimer)*(player.isMoving?4:2);
+    const job=selectedCharIndex===3?customJobIndex:selectedCharIndex;
+    ctx.fillStyle="rgba(0,0,0,.4)";ctx.beginPath();ctx.ellipse(0,16,18,6,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#121217";ctx.strokeStyle="#2d3436";ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.arc(0,bounce,player.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+    let eye="#ff4757";if(job===1)eye="#a29bfe";else if(job===2)eye="#55efc4";else if(job===4)eye="#f43f5e";
+    ctx.fillStyle=eye;ctx.shadowColor=eye;ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(5,bounce-2,4,0,Math.PI*2);ctx.arc(-3,bounce-2,3,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    if(job===0){ctx.fillStyle="#2d3436";ctx.beginPath();ctx.moveTo(-8,bounce-12);ctx.quadraticCurveTo(-18,bounce-28,-12,bounce-32);ctx.quadraticCurveTo(-6,bounce-20,-2,bounce-15);ctx.moveTo(4,bounce-12);ctx.quadraticCurveTo(14,bounce-28,8,bounce-32);ctx.quadraticCurveTo(2,bounce-20,0,bounce-15);ctx.fill()}
+    else if(job===1){ctx.fillStyle="#2d3436";ctx.beginPath();ctx.arc(0,bounce-4,21,Math.PI*.85,Math.PI*.15,false);ctx.lineTo(0,bounce-32);ctx.closePath();ctx.fill()}
+    else if(job===4){ctx.fillStyle="#4c0519";ctx.beginPath();ctx.moveTo(-14,bounce-14);ctx.lineTo(-4,bounce-26);ctx.lineTo(2,bounce-14);ctx.moveTo(4,bounce-14);ctx.lineTo(14,bounce-26);ctx.lineTo(16,bounce-12);ctx.closePath();ctx.fill()}
+    else{ctx.fillStyle="#2d3436";ctx.beginPath();ctx.moveTo(-12,bounce-2);ctx.lineTo(-26,bounce-10);ctx.lineTo(-14,bounce+4);ctx.closePath();ctx.fill()}
+    drawWeaponAttackOverlay(job,bounce);
+  }
+  ctx.restore();
+
+  damageTexts.forEach(d=>{ctx.fillStyle=`rgba(255,255,255,${d.alpha})`;ctx.font="bold 16px Gowun Dodum";ctx.fillText(d.text,d.x,d.y)});
+  ctx.restore();
+
+  // 1. Knight Ultimate Blackout Vignette + Screen-Wide Repeated Sword Blades
+  if(knightUltBlackoutTimer>0||knightUltSlashes.length>0){
+    const bAlpha=knightUltBlackoutMax>0?Math.min(0.76,(knightUltBlackoutTimer/knightUltBlackoutMax)*0.78):0.25;
+    ctx.save();
+    ctx.fillStyle=`rgba(4,2,10,${bAlpha})`;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.translate(canvas.width/2,canvas.height/2);
+    ctx.scale(viewScale,viewScale);
+    ctx.translate(-player.x,-player.y);
+
+    knightUltSlashes.forEach(sl=>{
+      const pr=Math.max(0,sl.life/sl.maxLife);
+      ctx.save();
+      ctx.translate(sl.x,sl.y);
+      ctx.rotate(sl.angle);
+      ctx.globalAlpha=Math.min(1,pr*1.3);
+
+      const trailGrad=ctx.createLinearGradient(-sl.len*0.85,0,sl.len*0.65,0);
+      trailGrad.addColorStop(0,"rgba(255,71,87,0)");
+      trailGrad.addColorStop(0.55,"rgba(255,107,129,0.55)");
+      trailGrad.addColorStop(1,"rgba(255,255,255,0.95)");
+      ctx.strokeStyle=trailGrad;
+      ctx.lineWidth=6*pr+1.5;
+      ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(-sl.len*0.85,0);ctx.lineTo(sl.len*0.65,0);ctx.stroke();
+
+      ctx.fillStyle="#ffffff";
+      ctx.shadowColor="#ff4757";
+      ctx.shadowBlur=18;
+      ctx.beginPath();
+      ctx.moveTo(sl.len*0.72,0);
+      ctx.lineTo(-sl.len*0.25,-7*pr-1.5);
+      ctx.lineTo(-sl.len*0.55,0);
+      ctx.lineTo(-sl.len*0.25,7*pr+1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.restore();
+  }else if(timeSlowTimer>0){
+    ctx.save();ctx.fillStyle="rgba(35,12,72,.16)";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();
+  }
+
+  if(waveBannerTimer>0){
+    ctx.save();ctx.globalAlpha=Math.min(1,waveBannerTimer);ctx.font="bold 28px 'Jua',sans-serif";ctx.textAlign="center";
+    ctx.fillStyle="#ffffff";ctx.shadowColor="#7b2cbf";ctx.shadowBlur=18;
+    ctx.fillText(currentUiLang==="en"?`🌀 WAVE ${waveNumber} — The Void Deepens`:`🌀 WAVE ${waveNumber} — 공허가 더욱 짙어집니다`,canvas.width/2,canvas.height*.22);ctx.restore();
+  }
+}
+
+// ============================================================================
+// LOCALIZATION & FONT SIZE CONTROLS
+// ============================================================================
+const FONT_SIZE_KEY="void_survivors_font_scale_v1";
+const LANG_KEY="void_survivors_lang_v1";
+const ITEM_I18N_EN={
+  sword:{name:"Greatsword",desc:"Unleashes a razor-sharp crescent wave that slashes foes ahead."},
+  wand:{name:"Void Staff",desc:"Fires a meteoric orb of condensed Void arcana that detonates on impact."},
+  bow:{name:"Longbow",desc:"Fires a 3-way volley of high-velocity piercing arrows."},
+  vampire_boomerang:{name:"Vampiric Boomerang",desc:"Throws a spinning vampiric boomerang and heals 1% of damage dealt."},
+  evo_vampire_boomerang:{name:"Crimson Siphon Chakram",desc:"Twin vampiric chakrams shred foes and heal 1% of damage dealt!"},
+  pool:{name:"Holy Water Pool",desc:"Creates a pulsing sanctum zone that erupts with rhythmic spikes."},
+  boomerang:{name:"Void Boomerang",desc:"Hurls a spinning void blade that slices through foes and returns."},
+  dagger:{name:"Shadow Dagger",desc:"Rapidly throws afterimage daggers with blinding speed."},
+  axe:{name:"Battle Axe",desc:"Slams twin heavy axes to cleave enemies in a wide area."},
+  crystal:{name:"Dimensional Crystal",desc:"Summons orbiting radiant spheres that crush nearby enemies."},
+  evo_sword:{name:"Excalibur of Ruin",desc:"Unleashes a 360-degree tempest of lethal crescent blades!"},
+  evo_wand:{name:"Supernova Staff",desc:"Triggers massive abyssal explosions across a wide radius!"},
+  evo_bow:{name:"Tempest Gale Bow",desc:"Fires a 5-way storm of hyper-piercing gale arrows!"},
+  evo_pool:{name:"Magma Judgment Zone",desc:"Generates a huge rhythmic spike eruption field!"},
+  evo_boomerang:{name:"Twin Storm Chakrams",desc:"Launches dual intersecting void chakrams that shred everything!"},
+  evo_dagger:{name:"Assassin's Tears",desc:"Showers phantom daggers in every direction!"},
+  evo_axe:{name:"Berserker's Fury",desc:"Unleashes devastating twin-axe shockwave slams!"},
+  evo_crystal:{name:"Astral Orbitals",desc:"High-speed orbiting light spheres obliterate incoming foes!"},
+  skill_shield:{name:"Pulse Shield",desc:"Emits rhythmic spike shockwaves around you to damage enemies."},
+  skill_blackhole:{name:"Black Hole",desc:"Spawns a spinning singularity that pulls in and crushes enemies."},
+  skill_lightning:{name:"Chain Lightning",desc:"Zaps enemies with high-voltage blue arcs that jump between targets."},
+  p_atk:{name:"Attack Power",desc:"Increases all attack damage by 20% per level."},
+  p_speed:{name:"Attack Speed",desc:"Reduces all weapon and skill cooldowns by 15% per level."},
+  p_mspeed:{name:"Move Speed",desc:"Increases movement speed by 15% per level."},
+  p_hp:{name:"Max HP",desc:"Increases maximum HP by 30 and restores health."},
+  p_exp:{name:"EXP Gain",desc:"Increases experience gained from gems by 20%."},
+  p_armor:{name:"Armor",desc:"Reduces incoming damage from enemies by 15%."},
+  p_crit:{name:"Critical Chance",desc:"Grants a chance to deal 2x critical strike damage."}
+};
+function getItemName(item){
+  if(!item)return"";
+  if(currentUiLang==="en"&&ITEM_I18N_EN[item.id])return ITEM_I18N_EN[item.id].name;
+  return item.name;
+}
+function getItemDesc(item){
+  if(!item)return"";
+  if(currentUiLang==="en"&&ITEM_I18N_EN[item.id])return ITEM_I18N_EN[item.id].desc;
+  return item.desc;
+}
+function getLocalizedCharNames(){
+  return currentUiLang==="en"
+    ?["Obsidian Knight","Void Mage","Elven Archer","Custom Hero","Void Vampire"]
+    :["흑연의 기사","공허의 마법사","엘프 궁수","커스텀 캐릭터","공허의 뱀파이어"];
+}
+const UI_I18N={
+  ko:{
+    pageTitle:"공허 서바이버즈 - VOID SOULS",
+    gateLabel:"심연의 지하 던전 · 제단 입구",
+    langLabel:"🌐 언어",
+    fontLabel:"🔤 글씨 크기",
+    small:"작은거",
+    medium:"보통",
+    large:"큰거",
+    title:"공허 서바이버즈",
+    subtitle:"🕯️ 봉인된 지하 던전 · 끝없는 공허 웨이브와 심연 군주를 막아라",
+    char0Name:"흑연의 기사",
+    char0Desc:"체력: <b>160</b><br>고유무기: <b>대검</b>",
+    char1Name:"공허의 마법사",
+    char1Desc:"체력: <b>110</b><br>고유무기: <b>마법지팡이</b>",
+    char2Name:"엘프 궁수",
+    char2Desc:"체력: <b>120</b><br>고유무기: <b>3연사 활</b>",
+    char4Name:"공허의 뱀파이어",
+    char4Desc:"체력: <b>135</b><br>고유무기: <b>흡혈 부메랑 (1% 흡혈)</b>",
+    btnOpenCharSkin:"🎨 선택 캐릭터 외형 입히기",
+    customPhotoLabel:"📷 내 사진 입히기",
+    customSpriteLabel:"🧙 캐릭터 스킨 입히기",
+    customClearBtn:"초기화",
+    customPhotoPreview:"내 사진",
+    rankLabel:"🏅 탐험가 명패",
+    rankPlaceholder:"랭킹에 기록할 이름",
+    enterBtn:"⚔️ 던전 입장",
+    audioBtn:"🔊 소리 / BGM 조절",
+    rankingTitle:"🏆 던전 명예의 전당 TOP 10",
+    hudStatusBtn:"🎒 장비 / 도감 (Tab)",
+    statusModalTitle:"🎒 보유 장비 & 진화 도감",
+    btnSurrender:"🏳️ 포기하기",
+    btnCloseStatus:"닫기 (Tab)",
+    statusEquippedTitle:"⚔️ 현재 장착 무기 & 스킬 & 패시브 (최대 각 3개)",
+    statusRecipeTitle:"✨ 무기 진화 조합식 (무기 Lv.5 + 해당 패시브 Lv.5)",
+    audioModalTitle:"🔊 사운드 & BGM 볼륨 조절",
+    btnCloseAudio:"닫기",
+    audioModalDesc:"여러 적이나 투사체 소리가 동시에 겹쳐 음량이 커지거나 찌그러지는 현상을 줄이기 위해 <b>최대 동시 발음 제한</b>, <b>동일 소리 재발생 간격(쿨다운)</b>, <b>다중 발음 자동 감쇠</b> 및 <b>다이나믹 컴프레서</b>가 적용되어 있습니다.",
+    bgmMixerLabel:"🎵 BGM 볼륨",
+    bgmMixerHint:"배경 멜로디의 크기만 따로 조절하거나 끕니다.",
+    sfxMixerLabel:"💥 효과음(SFX)",
+    sfxMixerHint:"공격, 스킬, 보석 획득, 룰렛 등 전투 효과음의 크기만 따로 조절하거나 끕니다.",
+    masterMixerLabel:"🎚️ 마스터 볼륨",
+    masterMixerHint:"BGM과 효과음을 포함한 전체 출력 음량을 조절하거나 한 번에 음소거합니다.",
+    audioSaveNote:"💾 설정은 브라우저에 자동 저장되며, 플레이 중 열면 자동 일시정지됩니다.",
+    btnResetAudio:"기본값 복원",
+    surrenderTitle:"⚠️ 정말 포기하시겠습니까?",
+    surrenderDesc:"현재 기록이 랭킹에 반영되고<br>이번 공허 탐사가 종료됩니다.",
+    btnSurrenderCancel:"계속하기",
+    btnSurrenderConfirm:"포기 확정",
+    rouletteTitle:"🎁 공허 코어 상자 획득!",
+    rouletteSubtitle:"체력 완전 회복 + 전체 자석 발동 완료",
+    rouletteSpinning:"🎲 룰렛 회전 중...",
+    gameoverRankLabel:"🏅 랭킹 이름",
+    gameoverRankPlaceholder:"랭킹 이름 수정",
+    btnApplyGameoverNick:"이름 적용 및 순위 갱신",
+    gameoverRankingTitle:"🏆 온라인 랭킹 TOP 10",
+    btnRestartSame:"즉시 재시작",
+    btnReturnTitle:"캐릭터 다시 선택",
+    customModalTitle:"캐릭터 외형 입히기",
+    customOpt0:"흑연의 기사 (HP: 160 / 고유무기: 대검)",
+    customOpt1:"공허의 마법사 (HP: 110 / 고유무기: 마법지팡이)",
+    customOpt2:"엘프 궁수 (HP: 120 / 고유무기: 활)",
+    customOpt4:"공허의 뱀파이어 (HP: 135 / 고유무기: 흡혈 부메랑)",
+    customPreview:"캐릭터",
+    btnCustomConfirm:"적용",
+    btnCustomCancel:"취소"
+  },
+  en:{
+    pageTitle:"VOID SURVIVORS - Dungeon Roguelike",
+    gateLabel:"Deep Stone Dungeon · Altar Gate",
+    langLabel:"🌐 Language",
+    fontLabel:"🔤 Text Size",
+    small:"Small",
+    medium:"Medium",
+    large:"Large",
+    title:"VOID SURVIVORS",
+    subtitle:"🕯️ Sealed Underground Dungeon · Survive Endless Void Waves &amp; Abyss Lords",
+    char0Name:"Obsidian Knight",
+    char0Desc:"HP: <b>160</b><br>Signature: <b>Greatsword</b>",
+    char1Name:"Void Mage",
+    char1Desc:"HP: <b>110</b><br>Signature: <b>Void Staff</b>",
+    char2Name:"Elven Archer",
+    char2Desc:"HP: <b>120</b><br>Signature: <b>Triple Bow</b>",
+    char4Name:"Void Vampire",
+    char4Desc:"HP: <b>135</b><br>Signature: <b>Vampiric Boomerang (1% Leech)</b>",
+    btnOpenCharSkin:"🎨 Customize Selected Hero Skin",
+    customPhotoLabel:"📷 Apply Photo",
+    customSpriteLabel:"🧙 Apply Hero Skin",
+    customClearBtn:"Clear",
+    customPhotoPreview:"My Photo",
+    rankLabel:"🏅 Explorer Plaque",
+    rankPlaceholder:"Enter leaderboard name",
+    enterBtn:"⚔️ Enter Dungeon",
+    audioBtn:"🔊 Audio / BGM",
+    rankingTitle:"🏆 Dungeon Hall of Fame TOP 10",
+    hudStatusBtn:"🎒 Gear / Codex (Tab)",
+    statusModalTitle:"🎒 Equipped Gear & Evolution Codex",
+    btnSurrender:"🏳️ Abandon Run",
+    btnCloseStatus:"Close (Tab)",
+    statusEquippedTitle:"⚔️ Equipped Weapons, Skills & Passives (Max 3 Each)",
+    statusRecipeTitle:"✨ Weapon Evolution Recipes (Weapon Lv.5 + Matching Passive Lv.5)",
+    audioModalTitle:"🔊 Sound & BGM Volume Settings",
+    btnCloseAudio:"Close",
+    audioModalDesc:"To prevent audio clipping or volume spikes when multiple attacks overlap, <b>max voice limits</b>, <b>per-sound cooldowns</b>, <b>polyphonic auto-attenuation</b>, and a <b>dynamic compressor</b> are active.",
+    bgmMixerLabel:"🎵 BGM Volume",
+    bgmMixerHint:"Adjust or mute the background dungeon melody independently.",
+    sfxMixerLabel:"💥 SFX Volume",
+    sfxMixerHint:"Adjust or mute combat sound effects, pickups, and roulette chimes.",
+    masterMixerLabel:"🎚️ Master Volume",
+    masterMixerHint:"Control overall output volume or mute all game audio at once.",
+    audioSaveNote:"💾 Settings are saved automatically. Opening this menu pauses active gameplay.",
+    btnResetAudio:"Reset Defaults",
+    surrenderTitle:"⚠️ Abandon Current Run?",
+    surrenderDesc:"Your current progress will be recorded on the leaderboard<br>and this dungeon expedition will end.",
+    btnSurrenderCancel:"Keep Fighting",
+    btnSurrenderConfirm:"Confirm Abandon",
+    rouletteTitle:"🎁 Void Core Chest Opened!",
+    rouletteSubtitle:"Full HP Restored + All Gems Magnetized",
+    rouletteSpinning:"🎲 Spinning Roulette...",
+    gameoverRankLabel:"🏅 Leaderboard Name",
+    gameoverRankPlaceholder:"Edit leaderboard name",
+    btnApplyGameoverNick:"Update Name & Rank",
+    gameoverRankingTitle:"🏆 Online Leaderboard TOP 10",
+    btnRestartSame:"Play Again",
+    btnReturnTitle:"Change Character",
+    customModalTitle:"Apply Hero Skin",
+    customOpt0:"Obsidian Knight (HP: 160 / Weapon: Greatsword)",
+    customOpt1:"Void Mage (HP: 110 / Weapon: Void Staff)",
+    customOpt2:"Elven Archer (HP: 120 / Weapon: Longbow)",
+    customOpt4:"Void Vampire (HP: 135 / Weapon: Vampiric Boomerang)",
+    customPreview:"Hero Skin",
+    btnCustomConfirm:"Apply",
+    btnCustomCancel:"Cancel"
+  }
+};
+let currentUiLang="ko";
+function setUiLanguage(lang){
+  const valid=lang==="en"?"en":"ko";
+  currentUiLang=valid;
+  document.documentElement.setAttribute("lang",valid);
+  try{localStorage.setItem(LANG_KEY,valid)}catch{}
+  document.querySelectorAll(".lang-btn").forEach(btn=>{
+    btn.classList.toggle("active",btn.getAttribute("data-lang")===valid);
+  });
+  const t=UI_I18N[valid];
+  document.title=t.pageTitle;
+  const setText=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=val;};
+  const setHtml=(id,val)=>{const el=document.getElementById(id);if(el)el.innerHTML=val;};
+  setText("dungeon-gate-label",t.gateLabel);
+  setText("lang-switcher-label",t.langLabel);
+  setText("font-switcher-label",t.fontLabel);
+  document.querySelectorAll('.font-size-btn[data-font-size="small"]').forEach(b=>b.textContent=t.small);
+  document.querySelectorAll('.font-size-btn[data-font-size="medium"]').forEach(b=>b.textContent=t.medium);
+  document.querySelectorAll('.font-size-btn[data-font-size="large"]').forEach(b=>b.textContent=t.large);
+  setText("main-game-title",t.title);
+  setHtml("main-game-subtitle",t.subtitle);
+  setText("char0-name",t.char0Name);
+  setHtml("char0-desc",t.char0Desc);
+  setText("char1-name",t.char1Name);
+  setHtml("char1-desc",t.char1Desc);
+  setText("char2-name",t.char2Name);
+  setHtml("char2-desc",t.char2Desc);
+  setText("char4-name",t.char4Name);
+  setHtml("char4-desc",t.char4Desc);
+  setText("btn-open-char-skin",t.btnOpenCharSkin);
+  setText("custom-photo-label",t.customPhotoLabel);
+  setText("custom-sprite-label",t.customSpriteLabel);
+  setText("btn-clear-photo",t.customClearBtn);
+  setText("btn-clear-sprite",t.customClearBtn);
+  const jobSelect=document.getElementById("custom-job-select");
+  const curSkinJob=[0,1,2,4].includes(Number(jobSelect?.value))?Number(jobSelect.value):getActiveJobIndex();
+  const curSk=charSkinsByJob[curSkinJob]||{};
+  const pPrev=document.getElementById("custom-photo-preview");
+  if(pPrev&&!curSk.photo)pPrev.textContent=t.customPhotoPreview;
+  setText("rank-name-label",t.rankLabel);
+  const nickInput=document.getElementById("ranking-nickname-input");
+  if(nickInput)nickInput.placeholder=t.rankPlaceholder;
+  setText("btn-enter-dungeon",t.enterBtn);
+  setText("btn-audio-settings",t.audioBtn);
+  setText("ranking-board-title",t.rankingTitle);
+  setText("hud-status-btn",t.hudStatusBtn);
+  setText("status-modal-title",t.statusModalTitle);
+  setText("btn-surrender",t.btnSurrender);
+  setText("btn-close-status",t.btnCloseStatus);
+  setText("status-equipped-title",t.statusEquippedTitle);
+  setText("status-recipe-title",t.statusRecipeTitle);
+  setText("audio-modal-title",t.audioModalTitle);
+  setText("btn-close-audio",t.btnCloseAudio);
+  setHtml("audio-modal-desc",t.audioModalDesc);
+  setText("bgm-mixer-label",t.bgmMixerLabel);
+  setText("bgm-mixer-hint",t.bgmMixerHint);
+  setText("sfx-mixer-label",t.sfxMixerLabel);
+  setText("sfx-mixer-hint",t.sfxMixerHint);
+  setText("master-mixer-label",t.masterMixerLabel);
+  setText("master-mixer-hint",t.masterMixerHint);
+  setText("audio-save-note",t.audioSaveNote);
+  setText("btn-reset-audio",t.btnResetAudio);
+  setText("surrender-title",t.surrenderTitle);
+  setHtml("surrender-desc",t.surrenderDesc);
+  setText("btn-surrender-cancel",t.btnSurrenderCancel);
+  setText("btn-surrender-confirm",t.btnSurrenderConfirm);
+  setText("roulette-title",t.rouletteTitle);
+  setText("roulette-subtitle",t.rouletteSubtitle);
+  const slotEl=document.getElementById("roulette-slot-text");
+  if(slotEl&&(slotEl.textContent.includes("룰렛")||slotEl.textContent.includes("Roulette"))){
+    slotEl.innerHTML=`<div>${t.rouletteSpinning}</div>`;
+  }
+  setText("gameover-rank-label",t.gameoverRankLabel);
+  const goNick=document.getElementById("gameover-nickname-input");
+  if(goNick)goNick.placeholder=t.gameoverRankPlaceholder;
+  setText("btn-apply-gameover-nick",t.btnApplyGameoverNick);
+  setText("gameover-ranking-title",t.gameoverRankingTitle);
+  setText("btn-restart-same",t.btnRestartSame);
+  setText("btn-return-title",t.btnReturnTitle);
+  setText("custom-modal-title",t.customModalTitle);
+  setText("custom-job-opt-0",t.customOpt0);
+  setText("custom-job-opt-1",t.customOpt1);
+  setText("custom-job-opt-2",t.customOpt2);
+  setText("custom-job-opt-4",t.customOpt4);
+  const cPrev=document.getElementById("custom-preview");
+  if(cPrev&&!curSk.sprite)cPrev.textContent=t.customPreview;
+  const cPhotoPrev=document.getElementById("custom-photo-preview");
+  if(cPhotoPrev&&!curSk.photo)cPhotoPrev.textContent=t.customPhotoPreview;
+  setText("btn-custom-confirm",t.btnCustomConfirm);
+  setText("btn-custom-cancel",t.btnCustomCancel);
+
+  const pName=document.getElementById("player-name");
+  if(pName){
+    const names=getLocalizedCharNames();
+    pName.textContent=names[getActiveJobIndex()]||names[0];
+  }
+  const kc=document.getElementById("kill-count");
+  if(kc)kc.textContent=valid==="en"?`Kills: ${killCount}`:`처치: ${killCount}`;
+  const sc=document.getElementById("score-hud");
+  if(sc)sc.textContent=valid==="en"?`Score: ${getCurrentScore().toLocaleString()}`:`점수: ${getCurrentScore().toLocaleString()}`;
+  syncAudioMixerUI();
+  renderRankingTables();
+  if(gameState==="PAUSED"&&document.getElementById("status-modal").style.display==="flex"){
+    refreshStatusModalContent();
+  }
+}
+
+function setUiFontSize(size){
+  const valid=["small","medium","large"].includes(size)?size:"medium";
+  document.documentElement.setAttribute("data-font-size",valid);
+  try{localStorage.setItem(FONT_SIZE_KEY,valid)}catch{}
+  document.querySelectorAll(".font-size-btn").forEach(btn=>{
+    btn.classList.toggle("active",btn.getAttribute("data-font-size")===valid);
+  });
+}
+(function initUiFontSize(){
+  let saved="medium";
+  try{saved=localStorage.getItem(FONT_SIZE_KEY)||"medium"}catch{}
+  setUiFontSize(saved);
+})();
+
+const savedNick=getSavedNickname();if(savedNick)syncNicknameInputs(savedNick);
+loadCustomCharProfile();
+updateCustomCharCardUI();
+(function initUiLanguage(){
+  let savedLang="ko";
+  try{savedLang=localStorage.getItem(LANG_KEY)||"ko"}catch{}
+  setUiLanguage(savedLang);
+  updateCustomCharCardUI();
+})();
+syncAudioMixerUI();renderRankingTables();fetchOnlineRankings();
+setInterval(()=>{if(gameState==="TITLE")fetchOnlineRankings()},15000);
+</script>
+</body>
+</html>
