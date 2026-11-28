@@ -77,9 +77,9 @@ canvas{display:block;background:#0b0818;box-shadow:0 0 45px rgba(0,0,0,.95)}
 .mixer-label{min-width:110px;font-family:'Jua',sans-serif;color:#e2d4ff;display:flex;align-items:center;gap:6px}
 .mixer-slider{flex:1;accent-color:#9b5de5;cursor:pointer;height:6px}
 .mixer-val{min-width:44px;text-align:right;color:#d8c3ff;font-weight:bold;font-size:.82rem}
-#roulette-modal{position:absolute;inset:0;background:rgba(7,5,16,.92);display:none;align-items:center;justify-content:center;z-index:112;padding:15px}
-.roulette-box{width:clamp(280px,85vw,400px);text-align:center;display:flex;flex-direction:column;gap:10px;border-color:#e2d4ff}
-.roulette-slot{margin-top:8px;padding:16px 12px;background:#0c0819;border:1px solid #6a48a8;border-radius:12px;font-family:'Jua',sans-serif;font-size:1.15rem;color:#fff;display:flex;flex-direction:column;align-items:center;gap:6px}
+.mixer-mute-btn{background:#23163d;border:1px solid #6a48a8;color:#fff;border-radius:8px;padding:3px 8px;font-size:.76rem;cursor:pointer}
+.mixer-mute-btn.muted{background:#591838;border-color:#ff6b9d;color:#ffd6e4}
+
 #joystick-zone{position:absolute;bottom:34px;left:30px;width:136px;height:136px;background:rgba(216,195,255,.09);border:1.5px solid rgba(216,195,255,.36);border-radius:50%;display:none;touch-action:none;z-index:50}
 #joystick-knob{position:absolute;top:40px;left:40px;width:56px;height:56px;background:rgba(216,195,255,.52);border-radius:50%;pointer-events:none}
 #ult-btn{position:absolute;bottom:38px;right:34px;width:78px;height:78px;border-radius:50%;background:linear-gradient(135deg,#4c2a85,#9b5de5);border:2.5px solid #ffffff;color:#fff;font-size:1.95rem;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(155,93,229,.75);cursor:pointer;z-index:50}
@@ -295,14 +295,14 @@ body,html{
 .rank-name-bar{
   display:flex;align-items:center;gap:8px;margin-bottom:10px;
   background:rgba(16,11,31,.94);border:1px solid #6444a1;
-  padding:8px 14px;border-radius:12px;width:100%;max-width:430px;min-width:0;overflow:hidden;
+  padding:8px 14px;border-radius:12px;width:clamp(280px,88vw,430px);
 }
-.rank-name-bar label{font-family:'Jua',sans-serif;font-size:1.02rem;color:#e2d4ff;white-space:nowrap;flex-shrink:0}
+.rank-name-bar label{font-family:'Jua',sans-serif;font-size:1.02rem;color:#e2d4ff;white-space:nowrap}
 .rank-name-input,.custom-input,.custom-select{
   background:#090614;border:1px solid #523980;color:#fff;
-  padding:7px 11px;border-radius:8px;font-size:1.0rem;outline:none;min-width:0;
+  padding:7px 11px;border-radius:8px;font-size:1.0rem;outline:none;
 }
-.rank-name-input{flex:1;width:100%;max-width:100%}.rank-name-input:focus{border-color:#ffffff}
+.rank-name-input{flex:1}.rank-name-input:focus{border-color:#ffffff}
 
 .btn-main{
   font-family:'Jua',sans-serif;
@@ -450,7 +450,7 @@ body,html{
           <span id="ranking-board-title">🏆 던전 명예의 전당 TOP 10</span>
           <div style="display:flex;gap:6px;align-items:center">
             <button type="button" class="audio-quick-btn" id="btn-refresh-ranking" onclick="fetchOnlineRankings()">🔄 새로고침</button>
-            <span class="online-badge" id="ranking-status-badge">ONLINE SYNC</span>
+            <span class="online-badge" id="ranking-status-badge">CROSS-PC SYNC</span>
           </div>
         </div>
         <div id="title-ranking-body"></div>
@@ -594,15 +594,11 @@ body,html{
 
 <script>
 // ============================================================================
-// 6. CROSS-COMPUTER ONLINE RANKING SYSTEM (SUPABASE + CLOUD + SHARED ENDPOINTS)
+// 6. CROSS-COMPUTER ONLINE RANKING SYSTEM (SHARED KV/JSON ENDPOINTS + LOCAL)
 // ============================================================================
 const RANKING_STORAGE_KEY="void_survivors_rank_v2",NICKNAME_STORAGE_KEY="void_survivors_nick_v1",PLAYER_ID_STORAGE_KEY="void_survivors_player_id_v1",SHARED_BIN_ID_KEY="void_survivors_shared_bin_v1";
 const SHARED_RANKING_BOARD_KEY="void_survivors_global_leaderboard_v1";
 const CUSTOM_CHAR_STORAGE_KEY="void_survivors_char_skins_v2";
-// Supabase 프로젝트 연결 정보
-const SUPABASE_URL="https://xhttrvmhpacpbenqcfwa.supabase.co";
-const SUPABASE_ANON_KEY="sb_publishable_2jRFT-H5gZC0g_uhQaKrKA__bus_HOK";
-const SUPABASE_TABLE="void_survivors_rankings";
 // Shared public key-value endpoints so entries submitted on one machine are readable across other computers/browsers
 const KVDB_BUCKET="VoidSurvivorsGlobalRankV1";
 const KVDB_URL=`https://kvdb.io/${KVDB_BUCKET}/${SHARED_RANKING_BOARD_KEY}`;
@@ -612,109 +608,12 @@ const NPOINT_BOARD_URL="https://api.npoint.io/4c8f2f5d9a1b3e7c6d20";
 const RESTFUL_API_BASE="https://api.restful-api.dev/objects";
 let ONLINE_RANKING_URL=KVDB_URL;
 
-function escapeHtml(str){
-  return String(str||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]||ch));
-}
-function formatTimeSec(sec){
-  const total=Math.max(0,Math.floor(Number(sec)||0));
-  const m=String(Math.floor(total/60)).padStart(2,"0");
-  const s=String(total%60).padStart(2,"0");
-  return `${m}:${s}`;
-}
-function loadLocalRankings(){
-  try{
-    const raw=JSON.parse(localStorage.getItem(RANKING_STORAGE_KEY)||"[]");
-    return Array.isArray(raw)?raw.map(normalizeRankingRow).filter(Boolean):[];
-  }catch{return[]}
-}
-function saveLocalRankings(list){
-  try{
-    localStorage.setItem(RANKING_STORAGE_KEY,JSON.stringify((list||[]).slice(0,20)));
-  }catch{}
-}
-function mergeAndSortRankings(a=[],b=[]){
-  const map=new Map();
-  [...(a||[]),...(b||[])].forEach(raw=>{
-    const item=normalizeRankingRow(raw);
-    if(!item)return;
-    const key=item.playerId||`${normalizeNameKey(item.name)}_${item.job}_${item.updatedAt}`;
-    const prev=map.get(key);
-    if(!prev||(item.score>prev.score)||(item.score===prev.score&&item.updatedAt>=prev.updatedAt)){
-      map.set(key,item);
-    }
-  });
-  return Array.from(map.values()).sort((x,y)=>(y.score-x.score)||(y.time-x.time)||(y.kills-x.kills)||(y.updatedAt-x.updatedAt));
-}
-function syncNicknameInputs(val){
-  const clean=String(val||"").slice(0,14);
-  try{localStorage.setItem(NICKNAME_STORAGE_KEY,clean)}catch{}
-  ["ranking-nickname-input","gameover-nickname-input"].forEach(id=>{
-    const el=document.getElementById(id);
-    if(el&&el.value!==clean)el.value=clean;
-  });
-}
-
-let cloudDb=null;
-let cloudAuth=null;
-let cloudUser=null;
-let cloudReadyPromise=null;
-let cloudUnsubscribe=null;
-
-function ensureCloudRankingClient(){
-  if(cloudReadyPromise)return cloudReadyPromise;
-  cloudReadyPromise=(async()=>{
-    try{
-      if(typeof __firebase_config==="undefined"||!__firebase_config)return false;
-      const cfg=typeof __firebase_config==="string"?JSON.parse(__firebase_config):__firebase_config;
-      if(!cfg||!cfg.projectId)return false;
-      const appMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-      const authMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-      const fsMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-      const appId=typeof __app_id!=="undefined"&&__app_id?__app_id:"void-survivors-app";
-      const app=appMod.initializeApp(cfg);
-      cloudAuth=authMod.getAuth(app);
-      cloudDb=fsMod.getFirestore(app);
-      if(typeof __initial_auth_token!=="undefined"&&__initial_auth_token){
-        await authMod.signInWithCustomToken(cloudAuth,__initial_auth_token);
-      }else{
-        await authMod.signInAnonymously(cloudAuth);
-      }
-      cloudUser=cloudAuth.currentUser;
-      if(!cloudUser)return false;
-
-      const colRef=fsMod.collection(cloudDb,"artifacts",appId,"public","data","void_survivors_rankings");
-      if(!cloudUnsubscribe){
-        cloudUnsubscribe=fsMod.onSnapshot(
-          colRef,
-          snap=>{
-            const docs=[];
-            snap.forEach(d=>{
-              const data=d.data();
-              if(data&&typeof data==="object")docs.push(data);
-            });
-            if(docs.length){
-              onlineRankingsCache=mergeAndSortRankings(docs,loadLocalRankings());
-              saveLocalRankings(onlineRankingsCache);
-              setRankingBadge(currentUiLang==="en"?"🌐 ONLINE SYNCED":"🌐 온라인 랭킹 연동됨",true);
-              renderRankingTables();
-            }
-          },
-          ()=>{}
-        );
-      }
-      return true;
-    }catch{
-      return false;
-    }
-  })();
-  return cloudReadyPromise;
-}
-
+// Per-character skin & photo store keyed by job index (0, 1, 2, 4)
 const charSkinsByJob={
-  0:{sprite:null,spriteData:"",photo:null,photoData:""},
-  1:{sprite:null,spriteData:"",photo:null,photoData:""},
-  2:{sprite:null,spriteData:"",photo:null,photoData:""},
-  4:{sprite:null,spriteData:"",photo:null,photoData:""}
+  0:{sprite:null,photo:null,spriteData:"",photoData:""},
+  1:{sprite:null,photo:null,spriteData:"",photoData:""},
+  2:{sprite:null,photo:null,spriteData:"",photoData:""},
+  4:{sprite:null,photo:null,spriteData:"",photoData:""}
 };
 
 function getActiveJobIndex(){
@@ -843,6 +742,48 @@ function resolveUniqueNickname(rawName,playerId,existingList=[]){
   }
   return candidate;
 }
+const syncNicknameInputs=v=>{try{localStorage.setItem(NICKNAME_STORAGE_KEY,v)}catch{}const t=document.getElementById("ranking-nickname-input"),g=document.getElementById("gameover-nickname-input");if(t&&t.value!==v)t.value=v;if(g&&g.value!==v)g.value=v};
+const loadLocalRankings=()=>{try{const p=JSON.parse(localStorage.getItem(RANKING_STORAGE_KEY)||"[]");return Array.isArray(p)?p:[]}catch{return[]}};
+const saveLocalRankings=l=>{try{localStorage.setItem(RANKING_STORAGE_KEY,JSON.stringify((l||[]).slice(0,30)))}catch{}};
+const isBetterRun=(nextIt,prevIt)=>{
+  if(!prevIt)return true;
+  if((nextIt.score||0)!==(prevIt.score||0))return(nextIt.score||0)>(prevIt.score||0);
+  if((nextIt.time||0)!==(prevIt.time||0))return(nextIt.time||0)>(prevIt.time||0);
+  return(nextIt.kills||0)>(prevIt.kills||0);
+};
+function mergeAndSortRankings(a,b){
+  const raw=[...(a||[]),...(b||[])],byPlayer=new Map();
+  const legacyNameToPid=new Map();
+  for(const item of raw){
+    if(item&&item.playerId&&item.name){
+      const nk=normalizeNameKey(item.name);
+      if(nk&&!legacyNameToPid.has(nk))legacyNameToPid.set(nk,item.playerId);
+    }
+  }
+  for(const item of raw){
+    if(!item||typeof item!=="object")continue;
+    const nk=normalizeNameKey(item.name);
+    const pid=item.playerId||legacyNameToPid.get(nk)||`legacy_${nk||Math.random().toString(36).slice(2,8)}`;
+    if(nk&&!legacyNameToPid.has(nk))legacyNameToPid.set(nk,pid);
+    const entry={...item,playerId:pid},existing=byPlayer.get(pid);
+    if(!existing){byPlayer.set(pid,entry)}
+    else{
+      const best=isBetterRun(entry,existing)?entry:existing;
+      const latestName=(entry.updatedAt&&(!existing.updatedAt||entry.updatedAt>=existing.updatedAt))?entry.name:best.name;
+      byPlayer.set(pid,{...best,playerId:pid,name:latestName||best.name,updatedAt:Math.max(entry.updatedAt||0,existing.updatedAt||0)});
+    }
+  }
+  const sorted=Array.from(byPlayer.values()).sort((x,y)=>(y.score||0)-(x.score||0)||(y.time||0)-(x.time||0)||(y.kills||0)-(x.kills||0));
+  const finalized=[];
+  for(const item of sorted){
+    const uniqueName=resolveUniqueNickname(item.name,item.playerId,finalized);
+    finalized.push({...item,name:uniqueName});
+  }
+  return finalized.slice(0,10);
+}
+const escapeHtml=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const formatTimeSec=t=>`${String(Math.floor(t/60)).padStart(2,"0")}:${String(Math.floor(t%60)).padStart(2,"0")}`;
+
 function setRankingBadge(text,isLive=false){
   const b=document.getElementById("ranking-status-badge");
   if(!b)return;
@@ -851,94 +792,8 @@ function setRankingBadge(text,isLive=false){
   b.style.color=isLive?"#d1fae5":"#f5f3ff";
 }
 
-function hasSupabaseConfig(){
-  return Boolean(SUPABASE_URL&&SUPABASE_ANON_KEY);
-}
-
-function getSupabaseHeaders(prefer=""){
-  const h={
-    "apikey":SUPABASE_ANON_KEY,
-    "Authorization":`Bearer ${SUPABASE_ANON_KEY}`,
-    "Content-Type":"application/json"
-  };
-  if(prefer)h["Prefer"]=prefer;
-  return h;
-}
-
-function normalizeRankingRow(row){
-  if(!row||typeof row!=="object")return null;
-  return{
-    playerId:String(row.playerId||row.player_id||""),
-    name:String(row.name||"탐험가"),
-    job:String(row.job||"기사"),
-    wave:Number(row.wave||1),
-    time:Number(row.time||0),
-    kills:Number(row.kills||0),
-    score:Number(row.score||0),
-    updatedAt:Number(row.updatedAt||row.updated_at||Date.now())
-  };
-}
-
 async function fetchFromRemoteStores(){
   let remoteList=[];
-  let lastSupabaseErr="";
-
-  // 0-A) Try Supabase table first when configured (works on GitHub Pages, mobile, and downloaded local HTML)
-  if(hasSupabaseConfig()){
-    try{
-      const baseUrl=`${SUPABASE_URL.replace(/\/+$/,"")}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}`;
-      const controller=new AbortController();
-      const tid=setTimeout(()=>controller.abort(),6000);
-      let res=await fetch(`${baseUrl}?select=*&order=score.desc,time.desc,kills.desc&limit=15`,{
-        method:"GET",
-        cache:"no-store",
-        mode:"cors",
-        headers:getSupabaseHeaders(),
-        signal:controller.signal
-      });
-      if(!res.ok){
-        res=await fetch(`${baseUrl}?select=*&limit=30`,{
-          method:"GET",
-          cache:"no-store",
-          mode:"cors",
-          headers:getSupabaseHeaders(),
-          signal:controller.signal
-        });
-      }
-      clearTimeout(tid);
-      if(res.ok){
-        const rows=await res.json();
-        if(Array.isArray(rows)){
-          const mapped=rows.map(normalizeRankingRow).filter(Boolean);
-          return {ok:true,list:mapped,source:"SUPABASE"};
-        }
-      }else{
-        lastSupabaseErr=`HTTP ${res.status}`;
-      }
-    }catch(e){
-      lastSupabaseErr=e?.name==="AbortError"?"TIMEOUT":"NETWORK";
-    }
-  }
-
-  // 0) Try Cloud Firestore public collection if environment config is available
-  try{
-    const hasCloud=await ensureCloudRankingClient();
-    if(hasCloud&&cloudDb&&cloudUser){
-      const fsMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-      const appId=typeof __app_id!=="undefined"&&__app_id?__app_id:"void-survivors-app";
-      const colRef=fsMod.collection(cloudDb,"artifacts",appId,"public","data","void_survivors_rankings");
-      const snap=await fsMod.getDocs(colRef);
-      const fsItems=[];
-      snap.forEach(d=>{
-        const data=d.data();
-        if(data&&typeof data==="object")fsItems.push(data);
-      });
-      if(fsItems.length){
-        return {ok:true,list:fsItems,source:"FIRESTORE"};
-      }
-    }
-  }catch{}
-
   // 1) Try primary shared KV endpoint
   try{
     const controller=new AbortController();
@@ -981,87 +836,12 @@ async function fetchFromRemoteStores(){
     }
   }catch{}
 
-  return {ok:false,list:[],source:"LOCAL",err:lastSupabaseErr};
+  return {ok:false,list:[],source:"LOCAL"};
 }
 
 async function pushToRemoteStores(mergedList){
   const payload={updatedAt:Date.now(),rankings:mergedList.slice(0,15)};
   let synced=false;
-
-  // 0-A) Sync top rankings to Supabase table
-  if(hasSupabaseConfig()&&Array.isArray(mergedList)&&mergedList.length){
-    try{
-      const baseUrl=`${SUPABASE_URL.replace(/\/+$/,"")}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}`;
-      for(const item of mergedList.slice(0,10)){
-        const pid=String(item.playerId||`p_${Math.random().toString(36).slice(2,10)}`);
-        const rowBody={
-          player_id:pid,
-          name:String(item.name||"탐험가"),
-          job:String(item.job||"기사"),
-          wave:Number(item.wave||1),
-          time:Number(item.time||0),
-          kills:Number(item.kills||0),
-          score:Number(item.score||0),
-          updated_at:Number(item.updatedAt||Date.now())
-        };
-        let rUpd=await fetch(`${baseUrl}?on_conflict=player_id`,{
-          method:"POST",
-          mode:"cors",
-          headers:getSupabaseHeaders("resolution=merge-duplicates,return=minimal"),
-          body:JSON.stringify(rowBody)
-        });
-        if(!rUpd.ok){
-          const checkRes=await fetch(`${baseUrl}?player_id=eq.${encodeURIComponent(pid)}&select=player_id`,{
-            method:"GET",
-            mode:"cors",
-            headers:getSupabaseHeaders()
-          });
-          const existingRows=checkRes.ok?await checkRes.json().catch(()=>[]):[];
-          if(Array.isArray(existingRows)&&existingRows.length>0){
-            rUpd=await fetch(`${baseUrl}?player_id=eq.${encodeURIComponent(pid)}`,{
-              method:"PATCH",
-              mode:"cors",
-              headers:getSupabaseHeaders("return=minimal"),
-              body:JSON.stringify(rowBody)
-            });
-          }else{
-            rUpd=await fetch(baseUrl,{
-              method:"POST",
-              mode:"cors",
-              headers:getSupabaseHeaders("return=minimal"),
-              body:JSON.stringify(rowBody)
-            });
-          }
-        }
-        if(rUpd.ok)synced=true;
-      }
-    }catch{}
-  }
-
-  // 0) Save top rankings to Cloud Firestore when available
-  try{
-    const hasCloud=await ensureCloudRankingClient();
-    if(hasCloud&&cloudDb&&cloudUser){
-      const fsMod=await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-      const appId=typeof __app_id!=="undefined"&&__app_id?__app_id:"void-survivors-app";
-      for(const item of mergedList.slice(0,10)){
-        const docKey=String(item.playerId||`p_${Math.random().toString(36).slice(2,10)}`).replace(/[^a-zA-Z0-9_-]/g,"_");
-        const docRef=fsMod.doc(cloudDb,"artifacts",appId,"public","data","void_survivors_rankings",docKey);
-        await fsMod.setDoc(docRef,{
-          playerId:String(item.playerId||docKey),
-          name:String(item.name||"탐험가"),
-          job:String(item.job||"기사"),
-          wave:Number(item.wave||1),
-          time:Number(item.time||0),
-          kills:Number(item.kills||0),
-          score:Number(item.score||0),
-          updatedAt:Number(item.updatedAt||Date.now())
-        },{merge:true});
-      }
-      synced=true;
-    }
-  }catch{}
-
   try{
     const controller=new AbortController();
     const tid=setTimeout(()=>controller.abort(),5000);
@@ -1137,8 +917,7 @@ async function fetchOnlineRankings(){
     setRankingBadge(currentUiLang==="en"?"🌐 ONLINE SYNCED":"🌐 온라인 랭킹 연동됨",true);
   }else{
     onlineRankingsCache=mergeAndSortRankings(local,[]);
-    const errSuffix=remote.err?` (${remote.err})`:"";
-    setRankingBadge(currentUiLang==="en"?`⚡ LOCAL CACHE${errSuffix}`:`⚡ 로컬 캐시${errSuffix}`,false);
+    setRankingBadge(currentUiLang==="en"?"⚡ LOCAL CACHE":"⚡ 로컬 캐시 (오프라인)",false);
   }
   renderRankingTables();
 }
@@ -1478,6 +1257,7 @@ const VOID_ENEMY_TYPES=[
   {kind:"wyrm",name:"공허 어린 용",hp:440,speed:1.5,radius:30,exp:24,minWave:7,color:"#2c1247",accent:"#ffffff"}
 ];
 
+// Wave monster pool: starts with 2 monster types in Wave 1, and adds +1 new type each wave
 let activeWaveMonsterPool=[];
 let lastPoolWave=0;
 let lastSpawnedKind=null;
@@ -1487,6 +1267,7 @@ const orderedMonsterPool=[...VOID_ENEMY_TYPES].sort(()=>Math.random()-.5);
 function refreshWaveMonsterPool(){
   if(lastPoolWave===waveNumber&&activeWaveMonsterPool.length>0)return;
   lastPoolWave=waveNumber;
+  // Wave 1 has 2 types, Wave 2 has 3 types, Wave N has N+1 types (up to all 30)
   const desiredCount=Math.min(orderedMonsterPool.length,Math.max(2,waveNumber+1));
   activeWaveMonsterPool=orderedMonsterPool.slice(0,desiredCount);
   sameKindStreak=0;
@@ -1535,16 +1316,19 @@ let bossWaveTriggeredSet=new Set();
 let bossAppearanceCycleIdx=0;
 
 function pickThreeBossAbilities(){
+  // Guarantee summoning capability is included in the pool or occasionally drawn so summoning bosses spawn 10 monsters every 60s
   const shuffled=[...BOSS_ABILITY_POOL].sort(()=>Math.random()-.5);
   return shuffled.slice(0,3);
 }
 
 function spawnTenBossMinions(bx,by){
+  const sc=getWaveScaling();
   for(let i=0;i<10;i++){
     const a=(Math.PI*2/10)*i;
     const dist=75+(i%2)*28;
     const tpl=VOID_ENEMY_TYPES[(i*3+waveNumber)%VOID_ENEMY_TYPES.length];
     const ex=bx+Math.cos(a)*dist,ey=by+Math.sin(a)*dist;
+    // Keep inside barrier if active
     const clamped=clampToArenaBarrier(ex,ey,tpl.radius);
     const baseHp=50+Math.random()*20+(waveNumber-1)*30;
     enemies.push({
@@ -1581,6 +1365,7 @@ function clampToArenaBarrier(x,y,pad=18){
 }
 
 function summonTenWaveBoss(){
+  // Defeat/clear all existing non-boss enemies so only the boss appears initially
   enemies=[];
   gems=[];
   items=[];
@@ -1589,6 +1374,7 @@ function summonTenWaveBoss(){
   bossAppearanceCycleIdx++;
 
   const chosenAbilities=pickThreeBossAbilities();
+  // Ensure every 2nd boss wave includes a summoning ability if not already rolled, while still picking 3 of the 20 abilities
   if((waveNumber/10)%2===0&&!chosenAbilities.some(ab=>ab.summons)){
     chosenAbilities[2]=BOSS_ABILITY_POOL[0];
   }
@@ -1611,7 +1397,7 @@ function summonTenWaveBoss(){
     appearance:app,
     abilities:chosenAbilities,
     hasSummonAbility,
-    summonIntervalTimer:0,
+    summonIntervalTimer:0, // Summons 10 monsters every 60 seconds when hasSummonAbility is true
     name:`${app.icon} ${app.name} (W${waveNumber})`,
     x:bossArenaBarrier.centerX,
     y:bossArenaBarrier.centerY-Math.min(180,bossArenaBarrier.halfH*0.55),
@@ -1658,6 +1444,7 @@ function applyVampiricHeal(damageDealt,lifestealRatio=0.01){
 }
 
 function checkWaveAndBoss(){
+  // While a boss is alive, waves do not advance until the boss is defeated
   if(currentBoss)return;
   const newWave=Math.floor(gameTime/30)+1;
   if(newWave>waveNumber){
@@ -1673,11 +1460,13 @@ function checkWaveAndBoss(){
 }
 
 function spawnEnemy(){
+  // During a boss wave, only the boss (and periodic boss summons) should be present
   if(currentBoss)return;
   refreshWaveMonsterPool();
   const cap=Math.min(180,120+waveNumber*8);
   if(enemies.length>cap)return;
 
+  // Pace monster switching so different types don't change too frequently
   let tpl=activeWaveMonsterPool[Math.random()*activeWaveMonsterPool.length|0];
   if(lastSpawnedKind&&sameKindStreak<3&&Math.random()<0.65){
     const prev=activeWaveMonsterPool.find(t=>t.kind===lastSpawnedKind);
@@ -1723,6 +1512,7 @@ function updateGame(dt){
   if(player.screenShake>0){
     player.screenShake=Math.max(0,player.screenShake-dt*28);
   }
+  // Ensure animation timers decay smoothly even if worldDt slows down
   if(player.swingAnim>0)player.swingAnim=Math.max(0,player.swingAnim-dt*3.8);
   if(player.castAnim>0)player.castAnim=Math.max(0,player.castAnim-dt*3.2);
   if(player.swordAnim>0)player.swordAnim=Math.max(0,player.swordAnim-dt*4.5);
@@ -1733,6 +1523,7 @@ function updateGame(dt){
     player.activeMotion="none";
   }
 
+  // Always charge ultimate gauge during active gameplay using raw dt
   if(player.ultTimer<player.ultCd){
     player.ultTimer=Math.min(player.ultCd,player.ultTimer+dt);
   }
@@ -1745,16 +1536,11 @@ function updateGame(dt){
     ultBtnEl.style.opacity=player.ultTimer>=player.ultCd?"1":"0.58";
   }
 
+  // Freeze wave progression timer while an active boss is on the field
   if(!currentBoss){
     gameTime+=dt;
     checkWaveAndBoss();
   }
-  const timerEl=document.getElementById("game-timer");
-  if(timerEl)timerEl.textContent=formatTimeSec(gameTime);
-  const killEl=document.getElementById("kill-count");
-  if(killEl)killEl.textContent=currentUiLang==="en"?`Kills: ${killCount}`:`처치: ${killCount}`;
-  const scoreEl=document.getElementById("score-hud");
-  if(scoreEl)scoreEl.textContent=currentUiLang==="en"?`Score: ${getCurrentScore().toLocaleString()}`:`점수: ${getCurrentScore().toLocaleString()}`;
   if(waveBannerTimer>0)waveBannerTimer-=dt;
   if(bossWarningTimer>0){
     bossWarningTimer-=dt;
@@ -1765,6 +1551,7 @@ function updateGame(dt){
   }
   if(timeSlowTimer>0)timeSlowTimer=Math.max(0,timeSlowTimer-dt);
 
+  // Vampire Ultimate: wide crimson leech aura anchored to the player, bursting rapidly in short ticks
   if(vampireUltHitsRemaining>0){
     vampireUltZone.x=player.x;
     vampireUltZone.y=player.y;
@@ -1804,40 +1591,33 @@ function updateGame(dt){
   const worldDt=slowActive?dt*.22:dt;
   if(knightUltBlackoutTimer>0||knightUltSlashes.length>0){
     knightUltBlackoutTimer=Math.max(0,knightUltBlackoutTimer-dt);
-    // 암전이 끝난 타이밍에는 새 검날 생성을 멈추고 남은 검날도 즉시 정리하여 암전 종료와 맞춤
-    if(knightUltBlackoutTimer<=0){
-      knightUltSlashes=[];
-    }else{
-      knightUltBladeSpawnTimer-=dt;
-      if(knightUltBladeSpawnTimer<=0){
-        knightUltBladeSpawnTimer=0.055;
-        const viewW=canvas.width/viewScale,viewH=canvas.height/viewScale;
-        const bx=player.x+(Math.random()-.5)*viewW*0.96;
-        const by=player.y+(Math.random()-.5)*viewH*0.96;
-        const bladeAngle=Math.random()*Math.PI*2;
-        const bladeLen=150+Math.random()*95;
-        const bladeDmg=190*getDamageMultiplier();
-        const remLife=Math.min(.28,knightUltBlackoutTimer);
-        knightUltSlashes.push({
-          x:bx,y:by,
-          vx:Math.cos(bladeAngle)*11,
-          vy:Math.sin(bladeAngle)*11,
-          angle:bladeAngle,
-          len:bladeLen,
-          life:remLife,maxLife:remLife,
-          hitSet:new Set(),
-          hitBoss:false,
-          dmg:bladeDmg
-        });
-        spawnSwordSparks(bx,by,bladeAngle,6,true);
-        audio.playSFX("slash");
-      }
+    knightUltBladeSpawnTimer-=dt;
+    if(knightUltBladeSpawnTimer<=0){
+      knightUltBladeSpawnTimer=0.055;
+      const viewW=canvas.width/viewScale,viewH=canvas.height/viewScale;
+      const bx=player.x+(Math.random()-.5)*viewW*0.96;
+      const by=player.y+(Math.random()-.5)*viewH*0.96;
+      const bladeAngle=Math.random()*Math.PI*2;
+      const bladeLen=150+Math.random()*95;
+      const bladeDmg=190*getDamageMultiplier();
+      knightUltSlashes.push({
+        x:bx,y:by,
+        vx:Math.cos(bladeAngle)*11,
+        vy:Math.sin(bladeAngle)*11,
+        angle:bladeAngle,
+        len:bladeLen,
+        life:.28,maxLife:.28,
+        hitSet:new Set(),
+        hitBoss:false,
+        dmg:bladeDmg
+      });
+      spawnSwordSparks(bx,by,bladeAngle,6,true);
+      audio.playSFX("slash");
     }
   }
   for(let i=knightUltSlashes.length-1;i>=0;i--){
     const sl=knightUltSlashes[i];
     sl.life-=dt;
-    if(knightUltBlackoutTimer<=0)sl.life=0;
     sl.x+=sl.vx;sl.y+=sl.vy;
     const hitRadius=sl.len*0.48;
     enemies.forEach(e=>{
@@ -1862,6 +1642,7 @@ function updateGame(dt){
   if(dx||dy){const l=Math.hypot(dx,dy);player.x+=dx/l*player.speed;player.y+=dy/l*player.speed;if(dx)player.facing=dx>0?1:-1;player.animTimer+=dt*12;player.isMoving=true}
   else{player.animTimer+=dt*3;player.isMoving=false}
 
+  // Clamp player inside boss arena barrier so player cannot escape
   if(bossArenaBarrier&&bossArenaBarrier.active){
     const pClamped=clampToArenaBarrier(player.x,player.y,player.radius+6);
     player.x=pClamped.x;player.y=pClamped.y;
@@ -1874,6 +1655,7 @@ function updateGame(dt){
     shieldPulseTimer+=dt;
     if(shieldPulseRing>0)shieldPulseRing=Math.max(0,shieldPulseRing-dt*2.4);
     if(shieldPulseTimer>=.65){shieldPulseTimer=0;shieldPulseRing=1;audio.playSFX("pulse")}
+    // 파동방패: 적이 다가와 방패 반경(114) 안에 들어오면 주기적으로 직접 피해를 입힙니다.
     const shieldSkill=player.skills.find(s=>s.id==="skill_shield");
     if(shieldSkill){
       shieldSkill.hitTimer=(Number(shieldSkill.hitTimer)||0)+dt;
@@ -1981,6 +1763,7 @@ function updateGame(dt){
         const swirlStrength=Math.min(14,4.2+(1-dist/245)*9.5);
         const pullX=(dx/dist)*swirlStrength;
         const pullY=(dy/dist)*swirlStrength;
+        // 중심을 향해 소용돌이치며 빨려들어가는 접선 + 구심 벡터 적용
         const tangX=(-dy/dist)*(swirlStrength*0.62);
         const tangY=(dx/dist)*(swirlStrength*0.62);
         e.x+=pullX+tangX;
@@ -2109,6 +1892,7 @@ function updateGame(dt){
     currentBoss.animTimer+=worldDt*8;currentBoss.attackTimer+=worldDt;
     currentBoss.abilityCycleTimer=(currentBoss.abilityCycleTimer||0)+worldDt;
 
+    // Summon 10 monsters every 60 seconds if the boss has a summoning ability
     if(currentBoss.hasSummonAbility){
       currentBoss.summonIntervalTimer=(currentBoss.summonIntervalTimer||0)+worldDt;
       if(currentBoss.summonIntervalTimer>=60){
@@ -2117,12 +1901,14 @@ function updateGame(dt){
       }
     }
 
+    // Periodic boss ability burst using one of the 3 rolled abilities
     if(currentBoss.abilityCycleTimer>=3.4){
       currentBoss.abilityCycleTimer=0;
       const abList=currentBoss.abilities||[];
       const picked=abList.length?abList[Math.floor(Math.random()*abList.length)]:null;
       if(picked){
         if(picked.summons){
+          // Also summon an initial batch on first ability trigger if none summoned yet
           if(!currentBoss.initialSummonDone){
             currentBoss.initialSummonDone=true;
             spawnTenBossMinions(currentBoss.x,currentBoss.y);
@@ -2191,29 +1977,29 @@ function triggerRoulette(){
 function useUltimate(){
   if(gameState!=="PLAYING"||player.ultTimer<player.ultCd)return;
   const job=getActiveJobIndex();
+  // Vampire ultimate cooldown restored to standard 25s
   player.ultCd=25;
   player.ultTimer=0;audio.playSFX("ult");player.screenShake=15;player.castAnim=1;
   const isOnScreen=(ex,ey,pad=90)=>Math.abs(ex-player.x)<=(canvas.width/(2*viewScale))+pad&&Math.abs(ey-player.y)<=(canvas.height/(2*viewScale))+pad;
 
   if(job===0){
-    const blackoutDur=1.35;
-    knightUltBlackoutMax=blackoutDur;
-    knightUltBlackoutTimer=blackoutDur;
+    // 1. Knight Ultimate: Dark blackout + screen-wide sword blades launched repeatedly across the whole screen
+    knightUltBlackoutMax=1.45;
+    knightUltBlackoutTimer=1.45;
     knightUltBladeSpawnTimer=0;
     knightUltSlashes=[];
     const viewW=canvas.width/viewScale,viewH=canvas.height/viewScale;
-    for(let k=0;k<6;k++){
+    for(let k=0;k<10;k++){
       const bx=player.x+(Math.random()-.5)*viewW*0.95;
       const by=player.y+(Math.random()-.5)*viewH*0.95;
       const ang=Math.random()*Math.PI*2;
-      const remLife=Math.min(.22,blackoutDur);
       knightUltSlashes.push({
         x:bx,y:by,
         vx:Math.cos(ang)*11,
         vy:Math.sin(ang)*11,
         angle:ang,
         len:155+Math.random()*90,
-        life:remLife,maxLife:remLife,
+        life:.28,maxLife:.28,
         hitSet:new Set(),
         hitBoss:false,
         dmg:195*getDamageMultiplier()
@@ -2229,9 +2015,10 @@ function useUltimate(){
     });
     spawnDamageText(player.x,player.y-46,"☄️ METEOR INBOUND!");
   }else if(job===4){
+    // Vampire ultimate: wide crimson vampiric aura locked to player, firing 10 rapid short bursts
     const zRadius=310,firstDmg=115*getDamageMultiplier();
     vampireUltZone={x:player.x,y:player.y,radius:zRadius,attachedToPlayer:true};
-    vampireUltHitsRemaining=9;
+    vampireUltHitsRemaining=9; // 1st burst immediately + 9 rapid short bursts = 10 bursts total
     vampireUltHitTimer=vampireUltPulseInterval;
     effects.push({type:"vampire_leech_burst",x:player.x,y:player.y,radius:zRadius,life:.24,maxLife:.24});
     let dealt=0;
@@ -2448,6 +2235,7 @@ function showLevelUpModal(){
     opts=[...opts,...pool.slice(0,3-opts.length)];
   }
 
+  // If no upgrades remain (maxed build), present the max-level choice modal (25% HP heal or +500 points)
   if(!opts.length){
     showMaxLevelChoiceModal();
     return;
@@ -2839,6 +2627,63 @@ function drawMagicCircle(x,y,radius,rot=0,alpha=0.85){
   ctx.restore();
 }
 
+function drawBlueLightning(x1,y1,x2,y2,alpha=1){
+  ctx.save();
+  ctx.globalAlpha=Math.max(0.05,Math.min(1,alpha));
+  const dist=Math.hypot(x2-x1,y2-y1)||1;
+  const segs=Math.max(6,Math.min(14,Math.floor(dist/22)));
+  const dx=(x2-x1)/segs,dy=(y2-y1)/segs;
+  const nx=-dy/dist,ny=dx/dist;
+  const pts=[{x:x1,y:y1}];
+  const branches=[];
+
+  for(let i=1;i<segs;i++){
+    const env=Math.sin((i/segs)*Math.PI);
+    const jit=(Math.random()-.5)*28*(0.35+env*0.85);
+    const px=x1+dx*i+nx*jit;
+    const py=y1+dy*i+ny*jit;
+    pts.push({x:px,y:py});
+
+    // 사실적인 분기 스파크(가지 번개) 생성
+    if(i%2===1&&Math.random()<0.65){
+      const bAng=Math.atan2(y2-y1,x2-x1)+(Math.random()>.5?0.65:-0.65)+(Math.random()-.5)*0.3;
+      const bLen=16+Math.random()*22;
+      branches.push([
+        {x:px,y:py},
+        {x:px+Math.cos(bAng)*bLen*0.55+(Math.random()-.5)*6,y:py+Math.sin(bAng)*bLen*0.55+(Math.random()-.5)*6},
+        {x:px+Math.cos(bAng)*bLen,y:py+Math.sin(bAng)*bLen}
+      ]);
+    }
+  }
+  pts.push({x:x2,y:y2});
+
+  // 외곽 푸른 글로우 아우라
+  ctx.strokeStyle="#0284c7";ctx.lineWidth=11;ctx.shadowColor="#38bdf8";ctx.shadowBlur=24;ctx.globalAlpha=alpha*0.38;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+
+  // 중간 전기 코어
+  ctx.strokeStyle="#38bdf8";ctx.lineWidth=4.6;ctx.shadowColor="#7dd3fc";ctx.shadowBlur=14;ctx.globalAlpha=alpha*0.88;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+
+  // 고전압 백청색 중심 섬광
+  ctx.strokeStyle="#f0f9ff";ctx.lineWidth=1.8;ctx.shadowBlur=6;ctx.globalAlpha=alpha;
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+
+  // 분기 스파크 렌더링
+  branches.forEach(br=>{
+    ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.2;ctx.globalAlpha=alpha*0.72;
+    ctx.beginPath();br.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+    ctx.strokeStyle="#e0f2fe";ctx.lineWidth=1;ctx.globalAlpha=alpha*0.9;
+    ctx.beginPath();br.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  });
+
+  // 착탄 전기 스파크 링
+  ctx.strokeStyle="#7dd3fc";ctx.lineWidth=2;ctx.globalAlpha=alpha*0.85;
+  ctx.beginPath();ctx.arc(x2,y2,8+Math.random()*7,0,Math.PI*2);ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawRealisticBlade(len=52,width=9){
   ctx.fillStyle="#ffffff";ctx.strokeStyle="#3b1d6e";ctx.lineWidth=1.4;
   ctx.beginPath();ctx.moveTo(0,-width*.45);ctx.lineTo(len*.78,-width*.52);ctx.lineTo(len,0);ctx.lineTo(len*.78,width*.52);ctx.lineTo(0,width*.45);ctx.closePath();
@@ -2897,6 +2742,17 @@ function drawGiantAxeBody(x,y,angle,scale=1.5,alpha=1,pal=null){
   ctx.restore();
 }
 
+function drawAxeAfterimageTrail(cx,cy,startAng,endAng,radius,progress,isEvo=false,pal=null){
+  const p=pal||getJobWeaponPalette(getActiveJobIndex());
+  ctx.save();ctx.translate(cx,cy);const steps=7;
+  for(let i=0;i<steps;i++){
+    const t=i/steps;
+    const a=startAng+(endAng-startAng)*t;
+    drawGiantAxeBody(Math.cos(a)*radius*0.55,Math.sin(a)*radius*0.55,a,isEvo?1.45:1.25,progress*(1-t)*0.35,p);
+  }
+  ctx.restore();
+}
+
 function drawDaggerShape(x,y,angle,scale=1,alpha=1){
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.globalAlpha=alpha;
   ctx.fillStyle="#ffffff";ctx.strokeStyle="#7b2cbf";ctx.lineWidth=1.2;
@@ -2919,18 +2775,17 @@ function drawVoidBoomerangShape(x,y,rot,scale=1,alpha=1,isEvo=false,isVamp=false
   ctx.restore();
 }
 
-function drawBlueLightning(x1,y1,x2,y2,alpha=1){
+function drawBlueLightning(x1,y1,x2,y2){
   ctx.save();
-  ctx.globalAlpha=Math.max(0.05,Math.min(1,alpha));
   const segs=7,dx=(x2-x1)/segs,dy=(y2-y1)/segs,pts=[{x:x1,y:y1}];
   for(let i=1;i<segs;i++){
     const nx=-dy,ny=dx,len=Math.hypot(nx,ny)||1,jit=(Math.random()-.5)*22;
     pts.push({x:x1+dx*i+(nx/len)*jit,y:y1+dy*i+(ny/len)*jit});
   }
   pts.push({x:x2,y:y2});
-  ctx.strokeStyle="#00b4ff";ctx.lineWidth=7;ctx.shadowColor="#00d8ff";ctx.shadowBlur=18;ctx.globalAlpha=alpha*.55;
+  ctx.strokeStyle="#00b4ff";ctx.lineWidth=7;ctx.shadowColor="#00d8ff";ctx.shadowBlur=18;ctx.globalAlpha=.55;
   ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
-  ctx.strokeStyle="#ffffff";ctx.lineWidth=2.5;ctx.globalAlpha=alpha*.98;
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=2.5;ctx.globalAlpha=.98;
   ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
   ctx.restore();
 }
@@ -2957,6 +2812,7 @@ function drawVoidBlackhole(bh){
   grad.addColorStop(0,"rgba(5,2,14,.99)");grad.addColorStop(.32,"rgba(76,29,149,.75)");grad.addColorStop(.72,"rgba(155,93,229,.22)");grad.addColorStop(1,"rgba(0,0,0,0)");
   ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,155,0,Math.PI*2);ctx.fill();
 
+  // 빨려들어가는 나선형 흡입 스트림(안쪽으로 수렴하는 궤적)
   ctx.save();ctx.rotate(bh.rot);
   for(let arm=0;arm<4;arm++){
     ctx.save();ctx.rotate(Math.PI/2*arm);
@@ -2974,6 +2830,7 @@ function drawVoidBlackhole(bh){
   }
   ctx.restore();
 
+  // 중심부로 가속되며 빨려들어가는 입자들(가까워질수록 밝고 길게 늘어짐)
   bh.particles.forEach(pt=>{
     const prox=Math.max(0,Math.min(1,1-pt.dist/230));
     const px=Math.cos(pt.angle)*pt.dist,py=Math.sin(pt.angle)*pt.dist;
@@ -3000,6 +2857,7 @@ function drawRollingCrystal(orb){
   ctx.restore();
 }
 
+// Distinct visuals for all 30 monster kinds
 function drawVoidEnemy(e){
   ctx.save();ctx.translate(e.x,e.y);
   const b=Math.sin(e.animTimer)*3.5;
@@ -3044,11 +2902,13 @@ function drawVoidEnemy(e){
   ctx.restore();
 }
 
+// Distinct visuals for the 10 bosses
 function drawDistinctBoss(boss){
   const app=boss.appearance||BOSS_APPEARANCES[0];
   ctx.save();ctx.translate(boss.x,boss.y);
   const b=Math.sin(boss.animTimer)*6;
 
+  // Outer aura ring
   ctx.strokeStyle=app.trim;ctx.lineWidth=2;ctx.globalAlpha=0.55;
   ctx.beginPath();ctx.arc(0,b,boss.radius*1.18,0,Math.PI*2);ctx.stroke();
   ctx.globalAlpha=1;
@@ -3248,6 +3108,7 @@ function renderGame(){
       ctx.lineWidth=3.5*pr;
       ctx.beginPath();ctx.arc(cx,cy,curR,0,Math.PI*2);ctx.stroke();
 
+      // Subtle inner crimson blood-ring pulse
       ctx.strokeStyle=`rgba(255,228,230,${pr*0.65})`;
       ctx.lineWidth=2*pr;
       ctx.beginPath();ctx.arc(cx,cy,curR*(0.45+(1-pr)*0.35),0,Math.PI*2);ctx.stroke();
@@ -3298,11 +3159,13 @@ function renderGame(){
     }else{ctx.fillStyle="#e2d4ff";ctx.beginPath();ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);ctx.fill()}
   });
 
+  // Player character body & weapon overlay
   ctx.save();ctx.translate(player.x,player.y);ctx.scale(player.facing,1);
   if(selectedCharIndex===3&&(customImageObj||customPhotoObj)){
     const bounce=Math.sin(player.animTimer)*(player.isMoving?4:2);
     const job=customJobIndex;
     ctx.fillStyle="rgba(0,0,0,.4)";ctx.beginPath();ctx.ellipse(0,16,18,6,0,0,Math.PI*2);ctx.fill();
+    // Prioritize uploaded personal photo if available, otherwise use custom character image
     const activeArt=customPhotoObj||customImageObj;
     ctx.save();
     ctx.beginPath();ctx.arc(0,bounce,24,0,Math.PI*2);ctx.clip();
@@ -3310,6 +3173,7 @@ function renderGame(){
     ctx.restore();
     ctx.strokeStyle="#e2d4ff";ctx.lineWidth=2.4;
     ctx.beginPath();ctx.arc(0,bounce,24,0,Math.PI*2);ctx.stroke();
+    // If both personal photo and character image are uploaded, show the character sprite as a corner sub-badge
     if(customPhotoObj&&customImageObj){
       ctx.save();
       ctx.beginPath();ctx.arc(16,bounce-16,9.5,0,Math.PI*2);ctx.clip();
@@ -3340,7 +3204,8 @@ function renderGame(){
   damageTexts.forEach(d=>{ctx.fillStyle=`rgba(255,255,255,${d.alpha})`;ctx.font="bold 16px Gowun Dodum";ctx.fillText(d.text,d.x,d.y)});
   ctx.restore();
 
-  if(knightUltBlackoutTimer>0&&knightUltSlashes.length>=0){
+  // 1. Knight Ultimate Blackout Vignette + Screen-Wide Repeated Sword Blades
+  if(knightUltBlackoutTimer>0||knightUltSlashes.length>0){
     const bAlpha=knightUltBlackoutMax>0?Math.min(0.76,(knightUltBlackoutTimer/knightUltBlackoutMax)*0.78):0.25;
     ctx.save();
     ctx.fillStyle=`rgba(4,2,10,${bAlpha})`;
@@ -3367,17 +3232,20 @@ function renderGame(){
       ctx.beginPath();ctx.moveTo(-sl.len*0.85,0);ctx.lineTo(sl.len*0.65,0);ctx.stroke();
 
       ctx.fillStyle="#ffffff";
+      ctx.shadowColor="#ff4757";
+      ctx.shadowBlur=18;
       ctx.beginPath();
-      ctx.moveTo(-sl.len*0.85,0);
-      ctx.lineTo(sl.len*0.42,-4.5*pr-1.5);
-      ctx.lineTo(sl.len*0.72,0);
-      ctx.lineTo(sl.len*0.42,4.5*pr+1.5);
+      ctx.moveTo(sl.len*0.72,0);
+      ctx.lineTo(-sl.len*0.25,-7*pr-1.5);
+      ctx.lineTo(-sl.len*0.55,0);
+      ctx.lineTo(-sl.len*0.25,7*pr+1.5);
       ctx.closePath();
       ctx.fill();
-
       ctx.restore();
     });
     ctx.restore();
+  }else if(timeSlowTimer>0){
+    ctx.save();ctx.fillStyle="rgba(35,12,72,.16)";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();
   }
 
   if(waveBannerTimer>0){
@@ -3704,8 +3572,6 @@ updateCustomCharCardUI();
   updateCustomCharCardUI();
 })();
 syncAudioMixerUI();renderRankingTables();fetchOnlineRankings();
-window.addEventListener("online",()=>{if(gameState==="TITLE")fetchOnlineRankings()});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&gameState==="TITLE")fetchOnlineRankings()});
 setInterval(()=>{if(gameState==="TITLE")fetchOnlineRankings()},15000);
 </script>
 </body>
