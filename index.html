@@ -1804,33 +1804,40 @@ function updateGame(dt){
   const worldDt=slowActive?dt*.22:dt;
   if(knightUltBlackoutTimer>0||knightUltSlashes.length>0){
     knightUltBlackoutTimer=Math.max(0,knightUltBlackoutTimer-dt);
-    knightUltBladeSpawnTimer-=dt;
-    if(knightUltBladeSpawnTimer<=0){
-      knightUltBladeSpawnTimer=0.055;
-      const viewW=canvas.width/viewScale,viewH=canvas.height/viewScale;
-      const bx=player.x+(Math.random()-.5)*viewW*0.96;
-      const by=player.y+(Math.random()-.5)*viewH*0.96;
-      const bladeAngle=Math.random()*Math.PI*2;
-      const bladeLen=150+Math.random()*95;
-      const bladeDmg=190*getDamageMultiplier();
-      knightUltSlashes.push({
-        x:bx,y:by,
-        vx:Math.cos(bladeAngle)*11,
-        vy:Math.sin(bladeAngle)*11,
-        angle:bladeAngle,
-        len:bladeLen,
-        life:.28,maxLife:.28,
-        hitSet:new Set(),
-        hitBoss:false,
-        dmg:bladeDmg
-      });
-      spawnSwordSparks(bx,by,bladeAngle,6,true);
-      audio.playSFX("slash");
+    // 암전이 끝난 타이밍에는 새 검날 생성을 멈추고 남은 검날도 즉시 정리하여 암전 종료와 맞춤
+    if(knightUltBlackoutTimer<=0){
+      knightUltSlashes=[];
+    }else{
+      knightUltBladeSpawnTimer-=dt;
+      if(knightUltBladeSpawnTimer<=0){
+        knightUltBladeSpawnTimer=0.055;
+        const viewW=canvas.width/viewScale,viewH=canvas.height/viewScale;
+        const bx=player.x+(Math.random()-.5)*viewW*0.96;
+        const by=player.y+(Math.random()-.5)*viewH*0.96;
+        const bladeAngle=Math.random()*Math.PI*2;
+        const bladeLen=150+Math.random()*95;
+        const bladeDmg=190*getDamageMultiplier();
+        const remLife=Math.min(.28,knightUltBlackoutTimer);
+        knightUltSlashes.push({
+          x:bx,y:by,
+          vx:Math.cos(bladeAngle)*11,
+          vy:Math.sin(bladeAngle)*11,
+          angle:bladeAngle,
+          len:bladeLen,
+          life:remLife,maxLife:remLife,
+          hitSet:new Set(),
+          hitBoss:false,
+          dmg:bladeDmg
+        });
+        spawnSwordSparks(bx,by,bladeAngle,6,true);
+        audio.playSFX("slash");
+      }
     }
   }
   for(let i=knightUltSlashes.length-1;i>=0;i--){
     const sl=knightUltSlashes[i];
     sl.life-=dt;
+    if(knightUltBlackoutTimer<=0)sl.life=0;
     sl.x+=sl.vx;sl.y+=sl.vy;
     const hitRadius=sl.len*0.48;
     enemies.forEach(e=>{
@@ -2189,22 +2196,24 @@ function useUltimate(){
   const isOnScreen=(ex,ey,pad=90)=>Math.abs(ex-player.x)<=(canvas.width/(2*viewScale))+pad&&Math.abs(ey-player.y)<=(canvas.height/(2*viewScale))+pad;
 
   if(job===0){
-    knightUltBlackoutMax=1.45;
-    knightUltBlackoutTimer=1.45;
+    const blackoutDur=1.35;
+    knightUltBlackoutMax=blackoutDur;
+    knightUltBlackoutTimer=blackoutDur;
     knightUltBladeSpawnTimer=0;
     knightUltSlashes=[];
     const viewW=canvas.width/viewScale,viewH=canvas.height/viewScale;
-    for(let k=0;k<10;k++){
+    for(let k=0;k<6;k++){
       const bx=player.x+(Math.random()-.5)*viewW*0.95;
       const by=player.y+(Math.random()-.5)*viewH*0.95;
       const ang=Math.random()*Math.PI*2;
+      const remLife=Math.min(.22,blackoutDur);
       knightUltSlashes.push({
         x:bx,y:by,
         vx:Math.cos(ang)*11,
         vy:Math.sin(ang)*11,
         angle:ang,
         len:155+Math.random()*90,
-        life:.28,maxLife:.28,
+        life:remLife,maxLife:remLife,
         hitSet:new Set(),
         hitBoss:false,
         dmg:195*getDamageMultiplier()
@@ -3331,7 +3340,7 @@ function renderGame(){
   damageTexts.forEach(d=>{ctx.fillStyle=`rgba(255,255,255,${d.alpha})`;ctx.font="bold 16px Gowun Dodum";ctx.fillText(d.text,d.x,d.y)});
   ctx.restore();
 
-  if(knightUltBlackoutTimer>0||knightUltSlashes.length>0){
+  if(knightUltBlackoutTimer>0&&knightUltSlashes.length>=0){
     const bAlpha=knightUltBlackoutMax>0?Math.min(0.76,(knightUltBlackoutTimer/knightUltBlackoutMax)*0.78):0.25;
     ctx.save();
     ctx.fillStyle=`rgba(4,2,10,${bAlpha})`;
