@@ -1719,47 +1719,19 @@ function getNewSpawnEnemyHp(){
 const getWaveEnemyHp=()=>getNewSpawnEnemyHp();
 function getWaveExpDropProfile(targetWave=waveNumber){
   const w=Math.max(1,Math.floor(Number(targetWave)||1));
-  if(w<=5){
-    // 1~5 웨이브: 5가지 보석 종류, 10씩 증가 (10, 20, 30, 40, 50)
-    const tierIdx=w-1;
-    const baseExp=10+(tierIdx*10);
-    const palette=[
-      {color:"#34d399",edge:"#a7f3d0",glow:"rgba(52,211,153,0.55)",kind:"emerald_10"},
-      {color:"#4ade80",edge:"#dcfce7",glow:"rgba(74,222,128,0.62)",kind:"jade_20"},
-      {color:"#38bdf8",edge:"#e0f2fe",glow:"rgba(56,189,248,0.68)",kind:"sapphire_30"},
-      {color:"#818cf8",edge:"#e0e7ff",glow:"rgba(129,140,248,0.72)",kind:"indigo_40"},
-      {color:"#c084fc",edge:"#f3e8ff",glow:"rgba(192,132,252,0.78)",kind:"amethyst_50"}
-    ];
-    const p=palette[tierIdx%palette.length];
-    return {...p,baseExp,tier:tierIdx+1};
-  }
-  if(w<=10){
-    // 6~10 웨이브: 5가지 보석 종류, 20씩 증가 (70, 90, 110, 130, 150)
-    const tierIdx=w-6;
-    const baseExp=70+(tierIdx*20);
-    const palette=[
-      {color:"#f472b6",edge:"#fce7f3",glow:"rgba(244,114,182,0.75)",kind:"rose_70"},
-      {color:"#fb7185",edge:"#ffe4e6",glow:"rgba(251,113,133,0.78)",kind:"crimson_90"},
-      {color:"#fbbf24",edge:"#fef3c7",glow:"rgba(251,191,36,0.82)",kind:"amber_110"},
-      {color:"#2dd4bf",edge:"#ccfbf1",glow:"rgba(45,212,191,0.82)",kind:"teal_130"},
-      {color:"#e879f9",edge:"#fae8ff",glow:"rgba(232,121,249,0.88)",kind:"void_150"}
-    ];
-    const p=palette[tierIdx%palette.length];
-    return {...p,baseExp,tier:6+tierIdx};
-  }
-  // 11 웨이브 이후: 5웨이브마다 25씩 추가 증가하며 종류 확장
-  const extraBlock=Math.floor((w-11)/5);
-  const withinBlock=(w-11)%5;
-  const baseExp=175+(extraBlock*35)+(withinBlock*25);
-  const extraPalette=[
-    {color:"#a855f7",edge:"#f5d0fe",glow:"rgba(168,85,247,0.85)",kind:`abyss_${baseExp}`},
-    {color:"#ec4899",edge:"#fbcfe8",glow:"rgba(236,72,153,0.88)",kind:`nova_${baseExp}`},
-    {color:"#60a5fa",edge:"#dbeafe",glow:"rgba(96,165,250,0.88)",kind:`astral_${baseExp}`},
-    {color:"#f97316",edge:"#ffedd5",glow:"rgba(249,115,22,0.90)",kind:`solar_${baseExp}`},
-    {color:"#ffffff",edge:"#e2d4ff",glow:"rgba(255,255,255,0.95)",kind:`celestial_${baseExp}`}
+  const tierIdx=Math.floor((w-1)/3);
+  const baseExp=15+(tierIdx*20);
+  const palette=[
+    {color:"#34d399",edge:"#a7f3d0",glow:"rgba(52,211,153,0.55)",kind:"emerald_tier1"},
+    {color:"#38bdf8",edge:"#e0f2fe",glow:"rgba(56,189,248,0.68)",kind:"sapphire_tier2"},
+    {color:"#c084fc",edge:"#f3e8ff",glow:"rgba(192,132,252,0.78)",kind:"amethyst_tier3"},
+    {color:"#f472b6",edge:"#fce7f3",glow:"rgba(244,114,182,0.78)",kind:"rose_tier4"},
+    {color:"#fbbf24",edge:"#fef3c7",glow:"rgba(251,191,36,0.84)",kind:"amber_tier5"},
+    {color:"#e879f9",edge:"#fae8ff",glow:"rgba(232,121,249,0.88)",kind:"void_tier6"},
+    {color:"#ffffff",edge:"#e2d4ff",glow:"rgba(255,255,255,0.95)",kind:"celestial_tier7"}
   ];
-  const p=extraPalette[withinBlock%extraPalette.length];
-  return {...p,baseExp,tier:11+withinBlock};
+  const p=palette[tierIdx%palette.length];
+  return {...p,baseExp,tier:tierIdx+1};
 }
 function getEnemyDropExp(enemyWave=waveNumber){
   const prof=getWaveExpDropProfile(enemyWave);
@@ -1891,13 +1863,13 @@ function spawnEvoNovaFX(x,y,radius=140,color1="#e879f9",color2="#38bdf8"){
   // 합성 애니메이션 제거됨
 }
 function spawnWandExplosionFX(x,y,radius,isEvo=false){
-  effects.push({type:"wand_explosion",x,y,radius,life:isEvo?.46:.36,maxLife:isEvo?.46:.36,isEvo});
-  const n=isEvo?34:15;
-  for(let k=0;k<n;k++){const a=(Math.PI*2/n)*k+(Math.random()-.5)*.25,s=Math.random()*(isEvo?15:8.5)+4;effects.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:Math.random()*(isEvo?8:5)+2.5,color:k%3===0?"#f472b6":k%2?"#ffffff":"#b892ff",life:.36+Math.random()*.16})}
+  effects.push({type:"wand_explosion",x,y,radius,life:isEvo?.36:.28,maxLife:isEvo?.36:.28,isEvo});
+  const n=isEvo?12:6;
+  for(let k=0;k<n;k++){const a=(Math.PI*2/n)*k+(Math.random()-.5)*.25,s=Math.random()*(isEvo?12:7)+3;effects.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:Math.random()*(isEvo?6:4)+2,color:k%2?"#ffffff":"#b892ff",life:.24+Math.random()*.1})}
 }
 function spawnArrowBurstFX(x,y,angle,isEvo=false){
-  effects.push({type:"arrow_burst",x,y,angle,radius:isEvo?66:42,life:.24,maxLife:.24,isEvo});
-  for(let k=0;k<(isEvo?11:6);k++){const a=angle+Math.PI+(Math.random()-.5)*.9,s=Math.random()*7+3;effects.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:Math.random()*4+2,color:k%2?"#ffffff":"#c79bff",life:.2+Math.random()*.1})}
+  effects.push({type:"arrow_burst",x,y,angle,radius:isEvo?60:40,life:.18,maxLife:.18,isEvo});
+  for(let k=0;k<(isEvo?5:2);k++){const a=angle+Math.PI+(Math.random()-.5)*.9,s=Math.random()*6+2.5;effects.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size:Math.random()*3.5+1.8,color:k%2?"#ffffff":"#c79bff",life:.16+Math.random()*.08})}
 }
 
 const GAME_SPEED_SCALE=0.68;
@@ -2142,12 +2114,11 @@ function updateGame(dt){
 
   for(let i=activeBlackholes.length-1;i>=0;i--){
     const bh=activeBlackholes[i];bh.life-=dt;bh.rot=(bh.rot||0)+dt*8.5;bh.tickTimer+=dt;bh.partTimer=(bh.partTimer||0)+dt;
-    if(bh.partTimer>=.025){
+    if(bh.partTimer>=.05){
       bh.partTimer=0;
-      for(let s=0;s<2;s++){
-        const pa=Math.random()*Math.PI*2,pr=155+Math.random()*95;
-        bh.particles.push({angle:pa,dist:pr,speed:185+Math.random()*110,size:Math.random()*3.8+1.6,color:Math.random()>.35?"#e2d4ff":"#9b5de5"});
-      }
+      const pa=Math.random()*Math.PI*2,pr=155+Math.random()*95;
+      bh.particles.push({angle:pa,dist:pr,speed:185+Math.random()*110,size:Math.random()*3.4+1.5,color:Math.random()>.35?"#e2d4ff":"#9b5de5"});
+      if(bh.particles.length>45)bh.particles.splice(0,bh.particles.length-45);
     }
     for(let k=bh.particles.length-1;k>=0;k--){
       const pt=bh.particles[k];
@@ -2156,14 +2127,24 @@ function updateGame(dt){
       pt.angle+=(6.8+(1-pullRatio)*8.5)*dt;
       if(pt.dist<=10)bh.particles.splice(k,1);
     }
-    if(bh.tickTimer>=.30){
+    if(bh.tickTimer>=.35){
       bh.tickTimer=0;
-      enemies.forEach(e=>{if(Math.hypot(e.x-bh.x,e.y-bh.y)<225){e.hp-=bh.dmg;spawnDamageText(e.x,e.y,Math.max(1,Math.round(bh.dmg)))}});
+      const rSq=225*225;
+      for(let eIdx=0;eIdx<enemies.length;eIdx++){
+        const e=enemies[eIdx];
+        if(!e||e.hp<=0)continue;
+        const dx=e.x-bh.x,dy=e.y-bh.y;
+        if((dx*dx+dy*dy)<rSq){e.hp-=bh.dmg;if(eIdx<8)spawnDamageText(e.x,e.y,Math.max(1,Math.round(bh.dmg)))}
+      }
       if(currentBoss&&Math.hypot(currentBoss.x-bh.x,currentBoss.y-bh.y)<225+currentBoss.radius){currentBoss.hp-=bh.dmg;spawnDamageText(currentBoss.x,currentBoss.y,Math.max(1,Math.round(bh.dmg)))}
     }
-    enemies.forEach(e=>{
-      const dx=bh.x-e.x,dy=bh.y-e.y,dist=Math.hypot(dx,dy);
-      if(dist<245&&dist>1){
+    const pullRadSq=245*245;
+    for(let eIdx=0;eIdx<enemies.length;eIdx++){
+      const e=enemies[eIdx];
+      if(!e||e.hp<=0)continue;
+      const dx=bh.x-e.x,dy=bh.y-e.y,distSq=dx*dx+dy*dy;
+      if(distSq<pullRadSq&&distSq>1){
+        const dist=Math.sqrt(distSq);
         e.frozen=.25;
         const swirlStrength=Math.min(14,4.2+(1-dist/245)*9.5);
         const pullX=(dx/dist)*swirlStrength;
@@ -2174,7 +2155,7 @@ function updateGame(dt){
         e.y+=pullY+tangY;
         e.suckAngle=(e.suckAngle||0)+dt*14;
       }
-    });
+    }
     if(bh.life<=0)activeBlackholes.splice(i,1);
   }
 
@@ -2190,24 +2171,28 @@ function updateGame(dt){
 
   for(let i=projectiles.length-1;i>=0;i--){
     const p=projectiles[i];p.life-=dt;
-    p.trail=p.trail||[];p.trail.push({x:p.x,y:p.y,rot:p.rotation||0});
-    const maxTrail=(p.type&&p.type.includes("boomerang"))?11:p.type&&p.type.includes("dagger")?10:7;
+    const isBoomerang=Boolean(p.type&&p.type.includes("boomerang"));
+    p.trail=p.trail||[];
+    if(!isBoomerang&&projectiles.length<20){
+      p.trail.push({x:p.x,y:p.y,rot:p.rotation||0});
+    }
+    const maxTrail=p.type&&p.type.includes("dagger")?5:4;
     if(p.trail.length>maxTrail)p.trail.shift();
 
-    if(p.type==="boomerang"||p.type==="evo_boomerang"||p.type==="vampire_boomerang"||p.type==="evo_vampire_boomerang"){
-      p.elapsed=(p.elapsed||0)+dt;p.rotation=(p.rotation||0)+dt*22;
-      const outDuration=0.46;
+    if(isBoomerang){
+      p.elapsed=(p.elapsed||0)+dt;p.rotation=(p.rotation||0)+dt*18;
+      const outDuration=0.44;
       const baseSpd=14.0;
       const curMag=Math.hypot(p.vx||0,p.vy||0)||baseSpd;
       const ux=(p.vx||0)/curMag,uy=(p.vy||0)/curMag;
       if(p.elapsed<outDuration){
-        const decel=Math.max(0.78,1-(p.elapsed/outDuration)*0.22);
+        const decel=Math.max(0.80,1-(p.elapsed/outDuration)*0.20);
         p.x+=ux*baseSpd*decel;p.y+=uy*baseSpd*decel;
       }else{
         if(!p.returning){p.returning=true;p.hitEnemies.clear();p.hitBoss=false}
         const ang=Math.atan2(player.y-p.y,player.x-p.x),spd=14.2;
         p.x+=Math.cos(ang)*spd;p.y+=Math.sin(ang)*spd;
-        if(Math.hypot(player.x-p.x,player.y-p.y)<player.radius+12)p.life=0;
+        if(Math.hypot(player.x-p.x,player.y-p.y)<player.radius+14)p.life=0;
       }
     }else{
       const pMag=Math.hypot(p.vx||0,p.vy||0);
@@ -2220,28 +2205,37 @@ function updateGame(dt){
       }
     }
 
-    enemies.forEach(e=>{
-      if(Math.hypot(p.x-e.x,p.y-e.y)<p.radius+e.radius){
+    p.hitEnemies=p.hitEnemies||new Set();
+    let hitCounter=0;
+    const maxHitsPerTick=isBoomerang?8:16;
+    const hitRangeSq=(p.radius+20)*(p.radius+20);
+    for(let eIdx=0;eIdx<enemies.length&&hitCounter<maxHitsPerTick;eIdx++){
+      const e=enemies[eIdx];
+      if(!e||e.hp<=0||p.hitEnemies.has(e))continue;
+      const dx=p.x-e.x,dy=p.y-e.y;
+      const rSum=p.radius+e.radius;
+      if((dx*dx+dy*dy)<(rSum*rSum)||((dx*dx+dy*dy)<hitRangeSq&&!isBoomerang)){
         if(p.type==="wand"||p.type==="evo_wand"){
           audio.playSFX("fireball");player.screenShake=9;const isEvo=p.type==="evo_wand",r=isEvo?210:115;
           spawnWandExplosionFX(p.x,p.y,r,isEvo);
-          enemies.forEach(s=>{if(Math.hypot(s.x-p.x,s.y-p.y)<r){s.hp-=p.dmg;spawnDamageText(s.x,s.y,Math.round(p.dmg))}});
+          const rSq=r*r;
+          enemies.forEach(s=>{if(s&&s.hp>0&&((s.x-p.x)*(s.x-p.x)+(s.y-p.y)*(s.y-p.y))<rSq){s.hp-=p.dmg;spawnDamageText(s.x,s.y,Math.round(p.dmg))}});
           p.life=0;
+          break;
         }else{
-          p.hitEnemies=p.hitEnemies||new Set();
-          if(!p.hitEnemies.has(e)){
-            p.hitEnemies.add(e);
-            e.hp-=p.dmg;
-            spawnDamageText(e.x,e.y,Math.round(p.dmg));
-            if(p.lifesteal)applyVampiricHeal(p.dmg,p.lifesteal,0.10);
-            if(p.type&&p.type.includes("bow"))spawnArrowBurstFX(e.x,e.y,Math.atan2(p.vy,p.vx),p.type==="evo_bow");
-          }
+          p.hitEnemies.add(e);
+          hitCounter++;
+          e.hp-=p.dmg;
+          if(hitCounter<=5)spawnDamageText(e.x,e.y,Math.round(p.dmg));
+          if(p.lifesteal)applyVampiricHeal(p.dmg,p.lifesteal,0.10);
+          if(p.type&&p.type.includes("bow"))spawnArrowBurstFX(e.x,e.y,Math.atan2(p.vy,p.vx),p.type==="evo_bow");
         }
       }
-    });
+    }
 
-    if(currentBoss&&Math.hypot(p.x-currentBoss.x,p.y-currentBoss.y)<p.radius+currentBoss.radius){
-      if(!p.hitBoss){
+    if(p.life>0&&currentBoss&&!p.hitBoss){
+      const bdx=p.x-currentBoss.x,bdy=p.y-currentBoss.y,br=p.radius+currentBoss.radius;
+      if((bdx*bdx+bdy*bdy)<(br*br)){
         p.hitBoss=true;
         if(p.type==="wand"||p.type==="evo_wand")spawnWandExplosionFX(p.x,p.y,p.type==="evo_wand"?210:115,p.type==="evo_wand");
         else if(p.type&&p.type.includes("bow"))spawnArrowBurstFX(p.x,p.y,Math.atan2(p.vy,p.vx),p.type==="evo_bow");
@@ -2264,7 +2258,8 @@ function updateGame(dt){
         ef.impactTriggered=true;ef.shakePulses=2;audio.playSFX("fireball");player.screenShake=Math.min(9.5,Math.max(player.screenShake,8));
         spawnWandExplosionFX(ef.x,ef.y,Math.min(ef.spanW,ef.spanH)*0.36,true);
         const isOnScreen=(ex,ey,pad=130)=>Math.abs(ex-player.x)<=(canvas.width/(2*viewScale))+pad&&Math.abs(ey-player.y)<=(canvas.height/(2*viewScale))+pad;
-        enemies.filter(e=>isOnScreen(e.x,e.y,130)).forEach((e,idx)=>{e.hp=0;if(idx<18)spawnDamageText(e.x,e.y,"PURGE")});
+        let purgedCount=0;
+        enemies.forEach(e=>{if(isOnScreen(e.x,e.y,130)){e.hp=0;if(purgedCount++<8)spawnDamageText(e.x,e.y,"PURGE")}});
         if(currentBoss){currentBoss.hp-=1050;spawnDamageText(currentBoss.x,currentBoss.y,1050)}
         spawnDamageText(ef.x,ef.y-36,"💥 METEOR IMPACT!");
       }
@@ -2272,8 +2267,11 @@ function updateGame(dt){
     }
     ef.x+=ef.vx||0;ef.y+=ef.vy||0;ef.life-=dt;if(ef.life<=0)effects.splice(i,1);
   }
-  if(effects.length>260){
-    effects.splice(0,effects.length-260);
+  if(effects.length>120){
+    effects.splice(0,effects.length-120);
+  }
+  if(damageTexts.length>36){
+    damageTexts.splice(0,damageTexts.length-36);
   }
 
   const atkScale=1+(waveNumber-1)*.14;
@@ -3013,6 +3011,7 @@ function confirmCustomChar(){
 }
 
 function spawnDamageText(x,y,text){
+  if(damageTexts.length>=36)damageTexts.shift();
   damageTexts.push({x,y,text:String(text),alpha:1});
 }
 
@@ -3680,8 +3679,7 @@ function drawRealisticVoidBackground(){
       }
       if(hash>0.78){
         const mx=x+20+((hash*53)%(tile-40)),my=y+20+((hash2*61)%(tile-40));
-        const mg=ctx.createRadialGradient(mx,my,1,mx,my,18);mg.addColorStop(0,"rgba(74,108,88,0.16)");mg.addColorStop(1,"rgba(74,108,88,0)");
-        ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,18,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle="rgba(74,108,88,0.14)";ctx.beginPath();ctx.arc(mx,my,16,0,Math.PI*2);ctx.fill();
       }
       if(hash2>0.35){
         const px=x+12+((hash*89)%(tile-24)),py=y+12+((hash2*97)%(tile-24));
