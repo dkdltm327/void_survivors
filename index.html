@@ -895,8 +895,8 @@ async function fetchFromRemoteStores(){
     try{
       const baseUrl=`${SUPABASE_URL.replace(/\/+$/,"")}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}`;
       const controller=new AbortController();
-      const tid=setTimeout(()=>controller.abort(),6000);
-      let res=await fetch(`${baseUrl}?select=*&order=score.desc,time.desc,kills.desc&limit=15`,{
+      const tid=setTimeout(()=>controller.abort(),9000);
+      let res=await fetch(`${baseUrl}?select=*&order=score.desc,time.desc,kills.desc&limit=20`,{
         method:"GET",
         cache:"no-store",
         mode:"cors",
@@ -904,7 +904,7 @@ async function fetchFromRemoteStores(){
         signal:controller.signal
       });
       if(!res.ok){
-        res=await fetch(`${baseUrl}?select=*&limit=30`,{
+        res=await fetch(`${baseUrl}?select=*&limit=40`,{
           method:"GET",
           cache:"no-store",
           mode:"cors",
@@ -949,8 +949,8 @@ async function fetchFromRemoteStores(){
   // 1) Try primary shared KV endpoint
   try{
     const controller=new AbortController();
-    const tid=setTimeout(()=>controller.abort(),4500);
-    const res=await fetch(KVDB_URL,{method:"GET",cache:"no-store",signal:controller.signal});
+    const tid=setTimeout(()=>controller.abort(),7000);
+    const res=await fetch(KVDB_URL,{method:"GET",cache:"no-store",mode:"cors",signal:controller.signal});
     clearTimeout(tid);
     if(res.ok){
       const parsed=await res.json();
@@ -965,7 +965,7 @@ async function fetchFromRemoteStores(){
     let blobId="";
     try{blobId=localStorage.getItem(SHARED_BIN_ID_KEY)||""}catch{}
     const targetId=blobId||DEFAULT_SHARED_BLOB_ID;
-    const res=await fetch(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(targetId)}`,{method:"GET",cache:"no-store"});
+    const res=await fetch(`${SUPER_JSONBLOB_BASE}/${encodeURIComponent(targetId)}`,{method:"GET",cache:"no-store",mode:"cors"});
     if(res.ok){
       const parsed=await res.json();
       if(Array.isArray(parsed))remoteList=parsed;
@@ -976,7 +976,7 @@ async function fetchFromRemoteStores(){
 
   // 3) Secondary public JSON store (restful-api.dev)
   try{
-    const res=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{method:"GET",cache:"no-store"});
+    const res=await fetch(`${RESTFUL_API_BASE}?name=${encodeURIComponent(SHARED_RANKING_BOARD_KEY)}`,{method:"GET",cache:"no-store",mode:"cors"});
     if(res.ok){
       const arr=await res.json();
       if(Array.isArray(arr)&&arr.length){
