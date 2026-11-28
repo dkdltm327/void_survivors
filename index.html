@@ -612,6 +612,48 @@ const NPOINT_BOARD_URL="https://api.npoint.io/4c8f2f5d9a1b3e7c6d20";
 const RESTFUL_API_BASE="https://api.restful-api.dev/objects";
 let ONLINE_RANKING_URL=KVDB_URL;
 
+function escapeHtml(str){
+  return String(str||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]||ch));
+}
+function formatTimeSec(sec){
+  const total=Math.max(0,Math.floor(Number(sec)||0));
+  const m=String(Math.floor(total/60)).padStart(2,"0");
+  const s=String(total%60).padStart(2,"0");
+  return `${m}:${s}`;
+}
+function loadLocalRankings(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(RANKING_STORAGE_KEY)||"[]");
+    return Array.isArray(raw)?raw.map(normalizeRankingRow).filter(Boolean):[];
+  }catch{return[]}
+}
+function saveLocalRankings(list){
+  try{
+    localStorage.setItem(RANKING_STORAGE_KEY,JSON.stringify((list||[]).slice(0,20)));
+  }catch{}
+}
+function mergeAndSortRankings(a=[],b=[]){
+  const map=new Map();
+  [...(a||[]),...(b||[])].forEach(raw=>{
+    const item=normalizeRankingRow(raw);
+    if(!item)return;
+    const key=item.playerId||`${normalizeNameKey(item.name)}_${item.job}_${item.updatedAt}`;
+    const prev=map.get(key);
+    if(!prev||(item.score>prev.score)||(item.score===prev.score&&item.updatedAt>=prev.updatedAt)){
+      map.set(key,item);
+    }
+  });
+  return Array.from(map.values()).sort((x,y)=>(y.score-x.score)||(y.time-x.time)||(y.kills-x.kills)||(y.updatedAt-x.updatedAt));
+}
+function syncNicknameInputs(val){
+  const clean=String(val||"").slice(0,14);
+  try{localStorage.setItem(NICKNAME_STORAGE_KEY,clean)}catch{}
+  ["ranking-nickname-input","gameover-nickname-input"].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el&&el.value!==clean)el.value=clean;
+  });
+}
+
 let cloudDb=null;
 let cloudAuth=null;
 let cloudUser=null;
