@@ -1426,6 +1426,19 @@ const EVOLVED_WEAPONS=[
   {id:"evo_crystal",name:"천체 궤도구",icon:"🌌",dmg:340,cd:0.48,lvl:6,req:"crystal",reqP:"p_exp",desc:"고속 공전하는 빛의 구체가 접근하는 적을 소멸시킵니다!"}
 ];
 
+// 무기 진화 조합식 무결성 보정: reqP가 ALL_PASSIVES 또는 ALL_SKILLS에 실제 존재하는지 검증
+function sanitizeEvolutionRecipes(){
+  const validIds=new Set([
+    ...ALL_PASSIVES.map(p=>p.id),
+    ...ALL_SKILLS.map(s=>s.id)
+  ]);
+  EVOLVED_WEAPONS.forEach(evo=>{
+    if(!validIds.has(evo.reqP)){
+      evo.reqP="p_atk";
+    }
+  });
+}
+
 const ALL_SKILLS=[
   {id:"skill_shield",name:"파동 방패",icon:"🛡️",type:"skill",dmg:28,cd:1.4,desc:"주변에 주기적인 충격파를 방출해 접근하는 적에게 피해를 줍니다."},
   {id:"skill_blackhole",name:"블랙홀",icon:"🕳️",type:"skill",dmg:34,cd:5.5,desc:"회전하는 특이점을 생성해 적들을 끌어당기고 분쇄합니다."},
@@ -1442,7 +1455,7 @@ const ALL_PASSIVES=[
   {id:"p_crit",name:"치명타 확률",icon:"🎯",desc:"공격 시 2배 치명타 피해를 입힐 확률을 부여합니다."}
 ];
 
-const player={x:0,y:0,radius:18,speed:3.1,hp:160,maxHp:160,exp:0,maxExp:200,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
+const player={x:0,y:0,radius:18,speed:3.1,hp:160,maxHp:160,exp:0,maxExp:500,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
 
 const keys={};
 window.addEventListener("keydown",e=>{audio.init();keys[e.key.toLowerCase()]=true;if(e.code==="Space")useUltimate();if(e.code==="Tab"){e.preventDefault();toggleStatusModal()}});
@@ -1572,7 +1585,8 @@ function spawnTenBossMinions(bx,by){
     const clamped=clampToArenaBarrier(ex,ey,tpl.radius);
     const baseHp=getNewSpawnEnemyHp();
     enemies.push({
-      kind:tpl.kind,x:clamped.x,y:clamped.y,
+      kind:tpl.kind,name:tpl.name,color:tpl.color,accent:tpl.accent,
+      x:clamped.x,y:clamped.y,
       radius:tpl.radius,speed:tpl.speed*1.05,
       hp:baseHp*0.75,maxHp:baseHp*0.75,
       exp:tpl.exp,animTimer:Math.random()*10,frozen:0,facing:1,isBossMinion:true,spawnWave:waveNumber
@@ -1641,6 +1655,14 @@ function getKnightUniqueColor(isEvo=false){
   const sk=charSkinsByJob[0]||{};
   if(sk.spriteData||sk.photoData)return isEvo?"#e2d4ff":"#c79bff";
   return isEvo?"#ff4757":"#ff6b81";
+}
+function getSafeWeaponDmg(item, fallback=28){
+  const v=Number(item&&item.dmg);
+  return Number.isFinite(v)&&v>0?v:fallback;
+}
+function getSafeWeaponCd(item, fallback=0.9){
+  const v=Number(item&&item.cd);
+  return Number.isFinite(v)&&v>0?v:fallback;
 }
 
 function summonTenWaveBoss(){
@@ -1826,7 +1848,7 @@ function checkWaveAndBoss(){
 function spawnEnemy(){
   if(currentBoss)return;
   refreshWaveMonsterPool();
-  const cap=Math.min(180,120+waveNumber*8);
+  const cap=Math.min(125,75+waveNumber*5);
   if(enemies.length>cap)return;
 
   let tpl=activeWaveMonsterPool[Math.random()*activeWaveMonsterPool.length|0];
@@ -2057,7 +2079,7 @@ function updateGame(dt){
     player.weapons=[{...fallbackW,lvl:1,timer:0}];
   }
   player.weapons.forEach(w=>{
-    const baseCd=Math.max(0.18,Number(w.cd)||0.9);
+    const baseCd=getSafeWeaponCd(w,0.9);
     w.timer=(Number(w.timer)||0)+dt;
     const effCd=Math.max(0.14,baseCd*cdMult);
     while(w.timer>=effCd){
@@ -2067,7 +2089,7 @@ function updateGame(dt){
     }
   });
   player.skills.forEach(s=>{
-    const baseCd=Math.max(0.35,Number(s.cd)||2.0);
+    const baseCd=getSafeWeaponCd(s,2.0);
     s.timer=(Number(s.timer)||0)+dt;
     // 블랙홀 스킬은 쿨타임 감소 패시브의 영향을 받지 않고 기본 쿨타임으로 동작
     const effCd=s.id==="skill_blackhole"?baseCd:Math.max(0.25,baseCd*cdMult);
@@ -2130,11 +2152,12 @@ function updateGame(dt){
     if(bh.tickTimer>=.35){
       bh.tickTimer=0;
       const rSq=225*225;
+      let bhTextCount=0;
       for(let eIdx=0;eIdx<enemies.length;eIdx++){
         const e=enemies[eIdx];
         if(!e||e.hp<=0)continue;
         const dx=e.x-bh.x,dy=e.y-bh.y;
-        if((dx*dx+dy*dy)<rSq){e.hp-=bh.dmg;if(eIdx<8)spawnDamageText(e.x,e.y,Math.max(1,Math.round(bh.dmg)))}
+        if((dx*dx+dy*dy)<rSq){e.hp-=bh.dmg;if(bhTextCount<5){bhTextCount++;spawnDamageText(e.x,e.y,Math.max(1,Math.round(bh.dmg)))}}
       }
       if(currentBoss&&Math.hypot(currentBoss.x-bh.x,currentBoss.y-bh.y)<225+currentBoss.radius){currentBoss.hp-=bh.dmg;spawnDamageText(currentBoss.x,currentBoss.y,Math.max(1,Math.round(bh.dmg)))}
     }
@@ -2282,7 +2305,7 @@ function updateGame(dt){
       const dropWave=e.spawnWave||waveNumber;
       const dropProf=getWaveExpDropProfile(dropWave);
       const dropExpVal=getEnemyDropExp(dropWave);
-      const mergeRange=34;
+      const mergeRange=38;
       let merged=false;
       for(let gIdx=0;gIdx<gems.length;gIdx++){
         const existingGem=gems[gIdx];
@@ -2295,7 +2318,7 @@ function updateGame(dt){
         }
       }
       if(!merged){
-        if(gems.length>=160){
+        if(gems.length>=120){
           gems[0].exp=(gems[0].exp||0)+dropExpVal;
           gems[0].x=e.x;
           gems[0].y=e.y;
@@ -2327,10 +2350,10 @@ function updateGame(dt){
     const edx=player.x-e.x,edy=player.y-e.y,edist=Math.hypot(edx,edy);
     const enemyTimeFactor=slowActive?0.24:1.0;
     if(edist>0){e.x+=edx/edist*e.speed*enemyTimeFactor;e.y+=edy/edist*e.speed*enemyTimeFactor;if(Math.abs(edx)>1)e.facing=edx>0?1:-1}
-    const maxEnemyDist=Math.max(canvas.width,canvas.height)/viewScale+320;
+    const maxEnemyDist=Math.max(canvas.width,canvas.height)/viewScale+240;
     if(edist>maxEnemyDist){
       const respAng=Math.random()*Math.PI*2;
-      const respDist=Math.max(canvas.width,canvas.height)/(2*viewScale)+80;
+      const respDist=Math.max(canvas.width,canvas.height)/(2*viewScale)+65;
       e.x=player.x+Math.cos(respAng)*respDist;
       e.y=player.y+Math.sin(respAng)*respDist;
       e.facing=(player.x-e.x)>=0?1:-1;
@@ -2440,14 +2463,143 @@ function updateGame(dt){
 
 function triggerBossChestDrop(bx,by){audio.playSFX("heal");audio.playSFX("magnet");player.hp=player.maxHp;updateHUD();gems.forEach(g=>g.magnetized=true);items.push({x:bx,y:by,type:"boss_chest"})}
 
+function isWeaponMaxed(w){
+  if(!w)return false;
+  const curLvl=w.lvl||1;
+  const isEvolved=String(w.id||"").startsWith("evo_");
+  return curLvl>=6&&(isEvolved||w.evolved);
+}
+
+function areAllWeaponsMaxed(){
+  if(!Array.isArray(player.weapons)||player.weapons.length===0)return false;
+  return player.weapons.every(isWeaponMaxed);
+}
+
+function getBossChestSkillChoices(){
+  const isEn=currentUiLang==="en";
+  const pool=[];
+  player.skills.forEach(s=>{
+    if((s.lvl||1)<6){
+      pool.push({
+        category:"skill",
+        data:s,
+        isNew:false,
+        lvl:(s.lvl||1)+1,
+        label:isEn?`🔮 SKILL Lv.${(s.lvl||1)+1}`:`🔮 스킬 Lv.${(s.lvl||1)+1}`,
+        name:getItemName(s),
+        desc:getItemDesc(s),
+        icon:s.icon
+      });
+    }
+  });
+  if(player.skills.length<3){
+    ALL_SKILLS.forEach(s=>{
+      if(!player.skills.some(os=>os.id===s.id)){
+        pool.push({
+          category:"skill",
+          data:s,
+          isNew:true,
+          lvl:1,
+          label:isEn?"🔮 NEW SKILL":"🔮 신규 스킬",
+          name:getItemName(s),
+          desc:getItemDesc(s),
+          icon:s.icon
+        });
+      }
+    });
+  }
+  const shuffled=pool.sort(()=>Math.random()-.5);
+  const count=Math.min(shuffled.length,1+Math.floor(Math.random()*3));
+  return shuffled.slice(0,count);
+}
+
+function applyBossRewardChoice(ch){
+  if(!ch)return;
+  audio.playSFX("gem");
+  const isEn=currentUiLang==="en";
+  if(ch.category==="bonus_1000"){
+    bonusScorePoints+=1000;
+    spawnDamageText(player.x,player.y-36,isEn?"🏆 +1,000 SCORE!":"🏆 +1,000점 획득!");
+  }else if(ch.category==="heal_50"){
+    const healAmt=Math.round(player.maxHp*0.5);
+    player.hp=Math.min(player.maxHp,player.hp+healAmt);
+    updateHUD();
+    spawnDamageText(player.x,player.y-36,isEn?`❤️ HP +50% (+${healAmt})`:`❤️ 체력 50% 회복 (+${healAmt})`);
+  }else if(ch.category==="skill"){
+    const existing=player.skills.find(s=>s.id===ch.data.id);
+    if(existing){
+      existing.lvl=(existing.lvl||1)+1;
+      existing.dmg=(existing.dmg||28)*1.22;
+      existing.cd=Math.max(0.25,(existing.cd||1.5)*0.94);
+    }else if(player.skills.length<3){
+      player.skills.push({...ch.data,lvl:1,timer:0,hitTimer:0});
+    }
+    spawnDamageText(player.x,player.y-36,`${ch.icon} ${getItemName(ch.data)} Lv.${ch.lvl}`);
+  }
+}
+
 function triggerRoulette(){
-  gameState="ROULETTE";setRouletteModalVisible(true);const m=document.getElementById("roulette-modal"),slot=document.getElementById("roulette-slot-text");m.style.display="flex";
-  const pool=[...player.weapons,...player.skills];let cnt=0;
+  const isEn=currentUiLang==="en";
+  gameState="ROULETTE";
+  setRouletteModalVisible(true);
+  const m=document.getElementById("roulette-modal");
+  const slot=document.getElementById("roulette-slot-text");
+  const sub=document.getElementById("roulette-subtitle");
+  const titleEl=document.getElementById("roulette-title");
+  if(titleEl)titleEl.innerText=isEn?"🎁 Boss Core Chest Opened!":"🎁 보스 코어 상자 획득!";
+  if(sub)sub.innerText=isEn?"Full HP Restored + All Gems Magnetized":"체력 완전 회복 + 전체 자석 발동 완료";
+  m.style.display="flex";
+
+  const allMaxed=areAllWeaponsMaxed();
+  if(allMaxed){
+    const rewardPool=[
+      {category:"bonus_1000",icon:"🏆",name:isEn?"+1,000 Score":"1,000 포인트 획득",desc:isEn?"All weapons are maxed! Claim 1,000 bonus points.":"모든 무기가 만렙입니다! 1,000점을 획득합니다."},
+      {category:"heal_50",icon:"💖",name:isEn?"50% HP Recovery":"체력 50% 회복",desc:isEn?"All weapons are maxed! Restore 50% of Max HP.":"모든 무기가 만렙입니다! 최대 체력의 50%를 회복합니다."}
+    ];
+    let cnt=0;
+    const iv=setInterval(()=>{
+      audio.playSFX("roulette");cnt++;
+      const t=rewardPool[cnt%rewardPool.length];
+      slot.innerHTML=`<span style="font-size:1.7rem">${t.icon}</span><span>${t.name}</span>`;
+      if(cnt>=14){
+        clearInterval(iv);
+        const picked=rewardPool[Math.random()*rewardPool.length|0];
+        applyBossRewardChoice(picked);
+        slot.innerHTML=`<span style="color:#e2d4ff">${isEn?"✨ Boss Chest Reward!":"✨ 보스 상자 보상!"}</span><br><span style="font-size:1.4rem">${picked.icon} ${picked.name}</span><span style="font-size:.82rem;color:#d0c4f0">${picked.desc}</span>`;
+        setTimeout(()=>{setRouletteModalVisible(false);gameState="PLAYING"},1600);
+      }
+    },95);
+    return;
+  }
+
+  const skillChoices=getBossChestSkillChoices();
+  if(!skillChoices.length){
+    const fallbackPool=[
+      {category:"bonus_1000",icon:"🏆",name:isEn?"+1,000 Score":"1,000 포인트 획득"},
+      {category:"heal_50",icon:"💖",name:isEn?"50% HP Recovery":"체력 50% 회복"}
+    ];
+    const picked=fallbackPool[Math.random()*fallbackPool.length|0];
+    applyBossRewardChoice(picked);
+    slot.innerHTML=`<span style="font-size:1.5rem">${picked.icon} ${picked.name}</span>`;
+    setTimeout(()=>{setRouletteModalVisible(false);gameState="PLAYING"},1500);
+    return;
+  }
+
+  let cnt=0;
   const iv=setInterval(()=>{
-    audio.playSFX("roulette");cnt++;const t=pool[Math.random()*pool.length|0];
-    slot.innerHTML=`<span style="font-size:1.7rem">${t.icon}</span><span>${getItemName(t)}</span>`;
-    if(cnt>=15){clearInterval(iv);const w=pool[Math.random()*pool.length|0];w.lvl++;w.dmg*=1.35;const upgTitle=currentUiLang==="en"?"✨ Void Empowerment Complete!":"✨ 공허 강화 성공!";slot.innerHTML=`<span style="color:#e2d4ff">${upgTitle}</span><br><span style="font-size:1.5rem">${w.icon} ${getItemName(w)} (Lv.${w.lvl})</span>`;setTimeout(()=>{setRouletteModalVisible(false);gameState="PLAYING"},1700)}
-  },100);
+    audio.playSFX("roulette");cnt++;
+    const t=skillChoices[cnt%skillChoices.length];
+    slot.innerHTML=`<span style="font-size:1.7rem">${t.icon}</span><span>${t.name} (${t.label})</span>`;
+    if(cnt>=14){
+      clearInterval(iv);
+      skillChoices.forEach(sc=>applyBossRewardChoice(sc));
+      const summaryHtml=skillChoices.map(sc=>`<div style="font-size:1.05rem;margin:2px 0">${sc.icon} <b>${escapeHtml(sc.name)}</b> <span style="color:#c8b6ff">(${escapeHtml(sc.label)})</span></div>`).join("");
+      slot.innerHTML=`<span style="color:#e2d4ff">${isEn?`✨ ${skillChoices.length} Skill Reward(s)!`:`✨ 스킬 ${skillChoices.length}개 획득!`}</span>${summaryHtml}`;
+      summaryHtml=skillChoices.map(sc=>`<div style="font-size:1.05rem;margin:2px 0">${sc.icon} <b>${escapeHtml(sc.name)}</b> <span style="color:#c8b6ff">(${escapeHtml(sc.label)})</span></div>`).join("");
+      slot.innerHTML=`<span style="color:#e2d4ff">${isEn?`✨ ${skillChoices.length} Skill Reward(s)!`:`✨ 스킬 ${skillChoices.length}개 획득!`}</span>${summaryHtml}`;
+      setTimeout(()=>{setRouletteModalVisible(false);gameState="PLAYING"},1750);
+    }
+  },95);
 }
 
 function useUltimate(){
@@ -2531,7 +2683,7 @@ function useUltimate(){
 
 function triggerSkill(s){
   if(!s)return;
-  const baseDmg=Number(s.dmg)||28;
+  const baseDmg=getSafeWeaponDmg(s,28);
   const dmg=baseDmg*getDamageMultiplier();
   if(s.id==="skill_shield"){
     audio.playSFX("pulse");
@@ -2575,7 +2727,7 @@ function triggerWeapon(w){
   if(!w)return;
   let near=null,minD=1e9;enemies.forEach(e=>{const d=Math.hypot(e.x-player.x,e.y-player.y);if(d<minD){minD=d;near=e}});
   let angle=near?Math.atan2(near.y-player.y,near.x-player.x):(currentBoss?Math.atan2(currentBoss.y-player.y,currentBoss.x-player.x):(player.facing===1?0:Math.PI));
-  const baseDmg=Number(w.dmg)||28;
+  const baseDmg=getSafeWeaponDmg(w,28);
   let dmg=baseDmg*getDamageMultiplier();
   const critP=player.passives.find(p=>p.id==="p_crit");if(critP&&Math.random()<.2)dmg*=2;
   const activeJob=getActiveJobIndex();
@@ -2667,7 +2819,7 @@ function setupPlayerForRun(){
   player.maxHp=baseHp;
   player.hp=baseHp;
   player.exp=0;
-  player.maxExp=200;
+  player.maxExp=500;
   player.level=1;
   player.facing=1;
   player.animTimer=0;
@@ -2740,10 +2892,12 @@ function setupPlayerForRun(){
   if(bossWarn)bossWarn.style.display="none";
 
   updateHUD();
+  gainExp(0);
 }
 
 function startGame(){
   audio.init();
+  sanitizeEvolutionRecipes();
   setupPlayerForRun();
   document.getElementById("title-screen").style.display="none";
   document.getElementById("gameover-modal").style.display="none";
@@ -3056,7 +3210,7 @@ function gainExp(amount){
   while(player.exp>=player.maxExp){
     player.exp-=player.maxExp;
     player.level+=1;
-    player.maxExp=Math.round(player.maxExp*1.1);
+    player.maxExp=Math.round(player.maxExp*1.25);
     spawnDamageText(player.x,player.y-34,`⬆️ LV.${player.level}!`);
     leveledUp=true;
   }
@@ -3080,6 +3234,14 @@ function buildUpgradeChoices(){
     const arr=recipesByPassive.get(ev.reqP)||[];
     arr.push(ev);
     recipesByPassive.set(ev.reqP,arr);
+  });
+
+  // 1렙만 올리면 되는 무기(현재 Lv.5이면서 이미 진화했거나 진화 대상이 없는 무기)가 있는지 확인해
+  // 다른 6렙 미진화 무기들이 선택지에 섞여 나오지 않도록 필터링
+  const hasSingleLevelUpWeapon=player.weapons.some(w=>{
+    const curLvl=w.lvl||1;
+    const isEvolved=String(w.id||"").startsWith("evo_")||Boolean(w.evolved);
+    return curLvl===5&&isEvolved;
   });
 
   // 1) 즉시 합성(진화) 가능한 무기 (보유 무기 Lv.6 + 요구 스킬/패시브 Lv.6 충족 시에만 생성)
@@ -3108,9 +3270,11 @@ function buildUpgradeChoices(){
     }
   });
 
-  // 2) 보유 중인 무기 강화
+  // 2) 보유 중인 무기 강화 (만렙 무기 제외, 1렙만 올리면 되는 무기가 있을 때는 다른 6렙 무기 배제)
   player.weapons.forEach(w=>{
     const curLvl=w.lvl||1;
+    if(isWeaponMaxed(w))return;
+    if(hasSingleLevelUpWeapon&&curLvl>=6)return;
     if(curLvl<6){
       const evoTarget=recipeByWeapon.get(w.id);
       const isFusionIngredient=Boolean(evoTarget&&!player.weapons.some(ow=>ow.id===evoTarget.id));
@@ -3240,17 +3404,51 @@ function buildUpgradeChoices(){
   // 합성이 가능한 상태(canFuseNow)의 합성무기만 선택창에 우선 배치하고, 그 외에는 완전 랜덤으로 채움
   const evoReadyChoices=candidatePool.filter(c=>c.category==="evo_weapon"&&c.canFuseNow).sort(()=>Math.random()-.5);
   const regularChoices=candidatePool.filter(c=>!(c.category==="evo_weapon"&&c.canFuseNow)).sort(()=>Math.random()-.5);
-  return [...evoReadyChoices,...regularChoices].slice(0,3);
+  const finalChoices=[...evoReadyChoices,...regularChoices].slice(0,3);
+
+  if(finalChoices.length===0&&areAllWeaponsMaxed()){
+    const isEn=currentUiLang==="en";
+    return [
+      {
+        category:"bonus_500",
+        data:{icon:"🏆",name:isEn?"+500 Score":"500 포인트 획득",desc:isEn?"All weapons are maxed! Gain 500 bonus points.":"모든 무기가 만렙입니다! 500점을 획득합니다."},
+        isNew:true,
+        lvl:1,
+        recommended:false,
+        fusionHint:"",
+        recommendReason:""
+      },
+      {
+        category:"heal_25",
+        data:{icon:"💖",name:isEn?"25% HP Recovery":"체력 25% 회복",desc:isEn?"All weapons are maxed! Restore 25% of Max HP.":"모든 무기가 만렙입니다! 최대 체력의 25%를 회복합니다."},
+        isNew:true,
+        lvl:1,
+        recommended:false,
+        fusionHint:"",
+        recommendReason:""
+      }
+    ];
+  }
+
+  return finalChoices;
 }
 
 function applyUpgradeSelection(idx){
   const choice=pendingUpgradeChoices[idx];
   if(!choice)return;
   audio.playSFX("gem");
+  const isEn=currentUiLang==="en";
 
-  if(choice.category==="evo_weapon"){
+  if(choice.category==="bonus_500"){
+    bonusScorePoints+=500;
+    spawnDamageText(player.x,player.y-36,isEn?"🏆 +500 SCORE!":"🏆 +500점 획득!");
+  }else if(choice.category==="heal_25"){
+    const healAmt=Math.round(player.maxHp*0.25);
+    player.hp=Math.min(player.maxHp,player.hp+healAmt);
+    spawnDamageText(player.x,player.y-36,isEn?`❤️ HP +25% (+${healAmt})`:`❤️ 체력 25% 회복 (+${healAmt})`);
+  }else if(choice.category==="evo_weapon"){
     const baseIdx=player.weapons.findIndex(w=>w.id===choice.data.req);
-    const evoItem={...choice.data,lvl:1,timer:0};
+    const evoItem={...choice.data,lvl:1,timer:0,evolved:true};
     if(baseIdx>=0)player.weapons[baseIdx]=evoItem;
     else if(player.weapons.length<3)player.weapons.push(evoItem);
     else player.weapons[0]=evoItem;
@@ -3336,6 +3534,10 @@ function openLevelUpModal(){
     const itemDesc=escapeHtml(getItemDesc(ch.data));
     const typeLabel=ch.category==="evo_weapon"
       ?(isEn?"⚡ FUSION READY":"⚡ 합성 각성")
+      :ch.category==="bonus_500"
+      ?(isEn?"🏆 BONUS REWARD":"🏆 보너스 보상")
+      :ch.category==="heal_25"
+      ?(isEn?"💖 RECOVERY":"💖 회복 보상")
       :ch.category==="weapon"
       ?(ch.isNew?(isEn?"⚔️ NEW WEAPON":"⚔️ 신규 무기"):(isEn?`⚔️ WEAPON Lv.${ch.lvl}`:`⚔️ 무기 Lv.${ch.lvl}`))
       :ch.category==="skill"
@@ -3396,14 +3598,220 @@ function drawMagicCircle(x,y,radius,rot=0,alpha=0.85){
 }
 
 function drawRealisticBlade(len=52,width=9){
-  const isEvo=player.weapons.some(w=>w.id==="evo_sword");
-  const kCol=getKnightUniqueColor(isEvo);
-  ctx.fillStyle="#f8fafc";ctx.strokeStyle=kCol;ctx.lineWidth=1.6;
-  ctx.beginPath();ctx.moveTo(0,-width*.45);ctx.lineTo(len*.78,-width*.55);ctx.lineTo(len,0);ctx.lineTo(len*.78,width*.55);ctx.lineTo(0,width*.45);ctx.closePath();
-  ctx.fill();ctx.stroke();
-  ctx.strokeStyle=kCol;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(len*.84,0);ctx.stroke();
-  ctx.fillStyle=kCol;ctx.fillRect(-3,-width*1.15,5,width*2.3);
-  ctx.fillStyle="#1e1b2e";ctx.fillRect(-13,-2.5,10,5);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0,-width*0.5);
+  ctx.lineTo(len*0.78,-width*0.55);
+  ctx.lineTo(len,0);
+  ctx.lineTo(len*0.78,width*0.55);
+  ctx.lineTo(0,width*0.5);
+  ctx.closePath();
+  ctx.fillStyle="#e2e8f0";
+  ctx.fill();
+  ctx.strokeStyle="#c084fc";
+  ctx.lineWidth=1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawUnifiedKnightGreatsword(ctx, t, opts, swingProg=null, localAimAngle=null){
+  const m = getPoseMetrics(t, opts.pose);
+  const isEvo = player.weapons.some(w=>w.id==="evo_sword");
+  const kCol = getKnightUniqueColor(isEvo);
+  const hasSwing = (typeof swingProg === "number" && swingProg >= 0 && swingProg <= 1);
+  // 이징(easeInOutCubic) 적용으로 시작과 끝이 자연스러운 대검 스윙 궤적 생성
+  const eased = hasSwing
+    ? (swingProg < 0.5 ? 4 * swingProg * swingProg * swingProg : 1 - Math.pow(-2 * swingProg + 2, 3) / 2)
+    : 0;
+  const baseAim = (typeof localAimAngle === "number") ? localAimAngle : 0;
+  const activeSwing = hasSwing
+    ? (baseAim - 1.25 + eased * 2.50)
+    : (m.armSwing - 0.35);
+
+  ctx.save();
+  ctx.translate(16, -2);
+  ctx.rotate(activeSwing);
+
+  // 스윙 중일 때 대검 궤적 잔상 & 검기 호 이펙트 렌더링
+  if (hasSwing) {
+    const trailAlpha = Math.sin(eased * Math.PI) * 0.78;
+    if (trailAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = trailAlpha;
+      const arcGrad = ctx.createLinearGradient(14, -46, 122, 42);
+      arcGrad.addColorStop(0, "rgba(255, 71, 87, 0.08)");
+      arcGrad.addColorStop(0.55, isEvo ? "rgba(244, 114, 182, 0.68)" : "rgba(255, 107, 129, 0.55)");
+      arcGrad.addColorStop(1, "rgba(255, 255, 255, 0.94)");
+      ctx.strokeStyle = arcGrad;
+      ctx.lineWidth = isEvo ? 20 : 14;
+      ctx.lineCap = "round";
+      ctx.shadowColor = kCol;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(8, 0, 92, -1.05, 1.05);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(8, 0, 96, -0.95, 0.95);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 대검 칼날 (각진 베벨 금속 그라데이션)
+  const bladeGrad = ctx.createLinearGradient(0, -10, 94, 10);
+  bladeGrad.addColorStop(0, "#94a3b8");
+  bladeGrad.addColorStop(0.5, "#f8fafc");
+  bladeGrad.addColorStop(1, "#cbd5e1");
+  ctx.fillStyle = bladeGrad;
+  ctx.strokeStyle = kCol;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(10, -7);
+  ctx.lineTo(76, -9);
+  ctx.lineTo(94, 0);
+  ctx.lineTo(76, 9);
+  ctx.lineTo(10, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 혈조(홈) 라인
+  ctx.strokeStyle = kCol;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 0);
+  ctx.lineTo(78, 0);
+  ctx.stroke();
+
+  // 각진 크로스가드 & 손잡이
+  ctx.fillStyle = kCol;
+  ctx.beginPath();
+  ctx.moveTo(6, -16);ctx.lineTo(13, -16);ctx.lineTo(13, 16);ctx.lineTo(6, 16);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle = "#1e1b2e";
+  ctx.fillRect(-8, -3.5, 14, 7);
+
+  // 각진 건틀릿 주먹
+  ctx.fillStyle = "#475569";
+  ctx.beginPath();
+  ctx.moveTo(-8, -8);ctx.lineTo(7, -8);ctx.lineTo(8, 8);ctx.lineTo(-8, 8);
+  ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
+function drawUnifiedMageStaff(ctx, t, opts, castProg=null, localAimAngle=null){
+  const m = getPoseMetrics(t, opts.pose);
+  const pal = getJobWeaponPalette(1);
+  const hasCast = (typeof castProg === "number" && castProg >= 0 && castProg <= 1);
+  const eased = hasCast ? Math.sin(castProg * Math.PI) : 0;
+  const baseAim = (typeof localAimAngle === "number") ? localAimAngle : 0;
+  const staffAngle = hasCast
+    ? (baseAim * 0.65 - 0.18 + eased * 0.28)
+    : (m.armSwing * 0.45);
+  const thrustOffset = hasCast ? eased * 14 : 0;
+
+  ctx.save();
+  ctx.translate(22 + thrustOffset, 6);
+  ctx.rotate(staffAngle);
+
+  // 마법 시전 시 지팡이 선단 마력 파동 링
+  if (hasCast && eased > 0.05) {
+    ctx.save();
+    ctx.translate(4, -44);
+    ctx.globalAlpha = eased * 0.85;
+    ctx.strokeStyle = pal.core;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14 + eased * 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = pal.main;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(-3, 44);
+  ctx.quadraticCurveTo(2, 5, 6, -34);
+  ctx.stroke();
+
+  const orbY = -44 + Math.sin(t * 5) * 3.5;
+  const orbGlow = ctx.createRadialGradient(7, orbY, 2, 7, orbY, 22 + eased * 8);
+  orbGlow.addColorStop(0, "#ffffff");
+  orbGlow.addColorStop(0.4, pal.main);
+  orbGlow.addColorStop(1, "rgba(129, 140, 248, 0)");
+  ctx.fillStyle = orbGlow;
+  ctx.beginPath();
+  ctx.arc(7, orbY, 22 + eased * 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = pal.core;
+  ctx.beginPath();
+  ctx.arc(7, orbY, 8.5 + eased * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawUnifiedArcherBow(ctx, t, opts, bowProg=null, localAimAngle=null){
+  const m = getPoseMetrics(t, opts.pose);
+  const pal = getJobWeaponPalette(2);
+  const hasBow = (typeof bowProg === "number" && bowProg >= 0 && bowProg <= 1);
+  const pullWave = hasBow ? Math.sin(bowProg * Math.PI) : 0;
+  const drawPull = hasBow ? pullWave * 16 : 4;
+  const baseAim = (typeof localAimAngle === "number") ? localAimAngle : 0;
+
+  ctx.save();
+  ctx.translate(18, -2);
+  ctx.rotate(baseAim);
+
+  // 조준 방향 가이드 잔상
+  if (hasBow && pullWave > 0.05) {
+    ctx.save();
+    ctx.globalAlpha = pullWave * 0.7;
+    const guideGrad = ctx.createLinearGradient(16, 0, 96, 0);
+    guideGrad.addColorStop(0, pal.main);
+    guideGrad.addColorStop(1, "rgba(52, 211, 153, 0)");
+    ctx.strokeStyle = guideGrad;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(94, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(4, 0, 32, -1.18, 1.18);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#ecfdf5";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(4 + 32 * Math.cos(-1.18), 32 * Math.sin(-1.18));
+  ctx.lineTo(-10 - drawPull, 0);
+  ctx.lineTo(4 + 32 * Math.cos(1.18), 32 * Math.sin(1.18));
+  ctx.stroke();
+
+  ctx.shadowColor = pal.glow;
+  ctx.shadowBlur = 10;
+  ctx.strokeStyle = pal.core;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-10 - drawPull, 0);
+  ctx.lineTo(38 - drawPull * 0.35, 0);
+  ctx.stroke();
+  ctx.fillStyle = pal.main;
+  ctx.beginPath();
+  ctx.moveTo(46 - drawPull * 0.35, 0);
+  ctx.lineTo(34 - drawPull * 0.35, -6);
+  ctx.lineTo(34 - drawPull * 0.35, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawSharpCrescentSlash(x,y,angle,radius,progress,isEvo=false){
@@ -3564,42 +3972,970 @@ function drawVoidEnemy(e){
   const b=Math.sin(e.animTimer)*3.5;
   const baseFill=e.frozen>0?"#b8e9ff":(e.color||"#1b0f33");
   const trimCol=e.accent||"#d8c3ff";
+  const sdOpts={pose:e.frozen>0?"idle":"walk",rim:true};
+  const tSec=e.animTimer*0.28;
+  const scaleFactor=Math.max(0.38,Math.min(0.58,(e.radius||16)/36));
 
-  if(e.kind==="spider"||e.kind==="crawler"){
-    ctx.strokeStyle=trimCol;ctx.lineWidth=2.1;
-    for(let l=-1.5;l<=1.5;l+=1){
-      const sw=Math.sin(e.animTimer+l)*5;
-      ctx.beginPath();ctx.moveTo(-6,b+l*3);ctx.lineTo(-18,b+l*5+sw);ctx.lineTo(-23,b+l*7+6);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(6,b+l*3);ctx.lineTo(18,b+l*5-sw);ctx.lineTo(23,b+l*7+6);ctx.stroke();
-    }
-    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(0,b,e.radius*1.1,e.radius*.8,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-  }else if(e.kind==="wing"||e.kind==="bat"||e.kind==="moth"||e.kind==="wyrm"){
-    const flap=Math.sin(e.animTimer*1.5)*.65;
-    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=1.7;
-    ctx.save();ctx.translate(-6,b-2);ctx.rotate(-flap);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-24,-14);ctx.lineTo(-16,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-    ctx.save();ctx.translate(6,b-2);ctx.rotate(flap);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(24,-14);ctx.lineTo(16,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-    ctx.beginPath();ctx.arc(0,b,e.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
-  }else if(e.kind==="golem"||e.kind==="brute"||e.kind==="totem"||e.kind==="horn"){
-    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=2.4;
-    ctx.beginPath();
-    for(let v=0;v<7;v++){const a=Math.PI*2/7*v,rad=e.radius*(.85+(v%2)*.2);if(v===0)ctx.moveTo(Math.cos(a)*rad,b+Math.sin(a)*rad);else ctx.lineTo(Math.cos(a)*rad,b+Math.sin(a)*rad)}
-    ctx.closePath();ctx.fill();ctx.stroke();
-  }else if(e.kind==="eye"||e.kind==="wisp"||e.kind==="jelly"){
-    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=2;
-    ctx.beginPath();ctx.arc(0,b,e.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.fillStyle=trimCol;ctx.beginPath();ctx.arc(0,b-1,e.radius*.45,0,Math.PI*2);ctx.fill();
-  }else{
-    ctx.fillStyle=baseFill;ctx.strokeStyle=trimCol;ctx.lineWidth=2;
-    ctx.beginPath();ctx.arc(0,b,e.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.strokeStyle=trimCol;ctx.lineWidth=2.2;
-    ctx.beginPath();ctx.moveTo(-9,b+3);ctx.lineTo(9,b+4);ctx.stroke();
+  const sdArchetypeMap={
+    wyrm:"dragon",
+    wing:"dragon",
+    drake:"drake",
+    bat:"bat",
+    moth:"bat",
+    golem:"golem",
+    brute:"golem",
+    totem:"golem",
+    horn:"golem",
+    eye:"watcher",
+    wisp:"watcher",
+    jelly:"watcher",
+    slime:"slime",
+    spider:"bat",
+    crawler:"slime",
+    arms:"watcher",
+    stalker:"bat",
+    skull:"golem",
+    cultist:"slime",
+    beetle:"golem",
+    phantom:"watcher",
+    hound:"drake",
+    imp:"bat",
+    shade:"watcher",
+    lurker:"slime",
+    knight:"golem",
+    reaper:"dragon",
+    crab:"golem",
+    serpent:"drake",
+    wraith:"watcher",
+    specter:"dragon"
+  };
+  const fallbackList=["slime","bat","golem","watcher","dragon","drake"];
+  const kindHash=String(e.kind||"").split("").reduce((acc,ch)=>acc+ch.charCodeAt(0),0);
+  const arch=sdArchetypeMap[e.kind]||fallbackList[kindHash%fallbackList.length];
+
+  ctx.save();
+  ctx.scale(scaleFactor*(e.facing||1),scaleFactor);
+  if(e.frozen>0){
+    ctx.filter="hue-rotate(175deg) brightness(1.25)";
   }
+  if(arch==="dragon"){
+    drawRealisticSDDragon(ctx,tSec,sdOpts);
+  }else if(arch==="drake"){
+    drawRealisticSDDrake(ctx,tSec,sdOpts);
+  }else if(arch==="bat"){
+    drawRealisticSDBat(ctx,tSec,sdOpts);
+  }else if(arch==="golem"){
+    drawRealisticSDGolem(ctx,tSec,sdOpts);
+  }else if(arch==="watcher"){
+    drawRealisticSDWatcher(ctx,tSec,sdOpts);
+  }else{
+    drawRealisticSDSlime(ctx,tSec,sdOpts);
+  }
+  ctx.restore();
 
-  ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(-4.5,b-2,2.8,0,Math.PI*2);ctx.arc(4.5,b-2,2.8,0,Math.PI*2);ctx.fill();
   const bw=e.radius*2;
   ctx.fillStyle="rgba(8,5,18,.75)";ctx.fillRect(-bw/2,-e.radius-10,bw,4);
   ctx.fillStyle=trimCol;ctx.fillRect(-bw/2,-e.radius-10,Math.max(0,e.hp/e.maxHp)*bw,4);
+  ctx.restore();
+}
+
+function getStudioHeroPoseState(){
+  const isActing=(player.swingAnim||0)>0.05||(player.castAnim||0)>0.05||(player.swordAnim||0)>0.05||(player.bowAnim||0)>0.05||(player.wandAnim||0)>0.05||(player.axeAnim||0)>0.05;
+  const pose=isActing?"action":(player.isMoving?"walk":"idle");
+  return {pose,rim:true};
+}
+
+function drawRealisticSDKnight(ctx, t, opts) {
+  const m = getPoseMetrics(t, opts.pose);
+  drawGroundShadow(ctx, 54, 16, 0.55);
+
+  ctx.save();
+  ctx.translate(0, m.bobY);
+  ctx.rotate(m.tilt);
+  ctx.lineJoin = "miter";
+  ctx.lineCap = "square";
+
+  const capeWave = Math.sin(t * 4) * 5 + (opts.pose === "walk" ? -10 : 0);
+  const capeGrad = ctx.createLinearGradient(-32, -25, -45, 58);
+  capeGrad.addColorStop(0, "#1d1136");
+  capeGrad.addColorStop(0.6, "#3b1759");
+  capeGrad.addColorStop(1, "#140924");
+  ctx.fillStyle = capeGrad;
+  ctx.beginPath();
+  ctx.moveTo(-14, -22);
+  ctx.lineTo(-38 + capeWave, 14);
+  ctx.lineTo(-46 + capeWave, 54);
+  ctx.lineTo(18, 52);
+  ctx.lineTo(22, 12);
+  ctx.lineTo(12, -22);
+  ctx.closePath();
+  ctx.fill();
+
+  [-12, 12].forEach((lx, idx) => {
+    const sy = idx === 0 ? m.legSwing * 0.5 : -m.legSwing * 0.5;
+    const bootGrad = ctx.createLinearGradient(lx - 11, 26, lx + 11, 56);
+    bootGrad.addColorStop(0, "#475569");
+    bootGrad.addColorStop(0.5, "#1e293b");
+    bootGrad.addColorStop(1, "#090d16");
+    ctx.fillStyle = bootGrad;
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(lx - 10, 25 + sy);
+    ctx.lineTo(lx + 10, 25 + sy);
+    ctx.lineTo(lx + 13, 54 + sy);
+    ctx.lineTo(lx - 12, 54 + sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#cbd5e1";
+    ctx.beginPath();
+    ctx.moveTo(lx - 7, 29 + sy);
+    ctx.lineTo(lx + 7, 29 + sy);
+    ctx.lineTo(lx + 5, 37 + sy);
+    ctx.lineTo(lx - 5, 37 + sy);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  const chestGrad = ctx.createLinearGradient(-26, -16, 26, 30);
+  chestGrad.addColorStop(0, "#64748b");
+  chestGrad.addColorStop(0.5, "#1e293b");
+  chestGrad.addColorStop(1, "#090d16");
+  ctx.fillStyle = chestGrad;
+  ctx.strokeStyle = opts.rim ? "#c084fc" : "#94a3b8";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-23, -15);
+  ctx.lineTo(23, -15);
+  ctx.lineTo(27, 4);
+  ctx.lineTo(22, 28);
+  ctx.lineTo(-22, 28);
+  ctx.lineTo(-27, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-16, -12);
+  ctx.lineTo(0, 12);
+  ctx.lineTo(16, -12);
+  ctx.moveTo(0, 12);
+  ctx.lineTo(0, 26);
+  ctx.stroke();
+  ctx.fillStyle = "#ff4757";
+  ctx.beginPath();
+  ctx.moveTo(0, 1);
+  ctx.lineTo(5, 6);
+  ctx.lineTo(0, 11);
+  ctx.lineTo(-5, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  const pauldronGrad = ctx.createLinearGradient(-40, -22, -12, 10);
+  pauldronGrad.addColorStop(0, "#cbd5e1");
+  pauldronGrad.addColorStop(0.45, "#334155");
+  pauldronGrad.addColorStop(1, "#0f172a");
+  ctx.fillStyle = pauldronGrad;
+  ctx.beginPath();
+  ctx.moveTo(-38, -14);
+  ctx.lineTo(-14, -20);
+  ctx.lineTo(-10, 4);
+  ctx.lineTo(-34, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(0, -36);
+  const helmGrad = ctx.createLinearGradient(-32, -34, 32, 32);
+  helmGrad.addColorStop(0, "#cbd5e1");
+  helmGrad.addColorStop(0.35, "#475569");
+  helmGrad.addColorStop(0.75, "#1e293b");
+  helmGrad.addColorStop(1, "#090d16");
+  ctx.fillStyle = helmGrad;
+  ctx.strokeStyle = opts.rim ? "#d8b4fe" : "#94a3b8";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-24, -30);
+  ctx.lineTo(24, -30);
+  ctx.lineTo(32, -8);
+  ctx.lineTo(25, 24);
+  ctx.lineTo(-25, 24);
+  ctx.lineTo(-32, -8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#05070d";
+  ctx.beginPath();
+  ctx.moveTo(-23, -5);
+  ctx.lineTo(24, -5);
+  ctx.lineTo(22, 8);
+  ctx.lineTo(-21, 8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.save();
+  ctx.shadowColor = "#ff4757";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "#ff4757";
+  ctx.beginPath();
+  ctx.moveTo(3, -1);ctx.lineTo(16, -1);ctx.lineTo(14, 5);ctx.lineTo(4, 5);
+  ctx.closePath();ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-14, -1);ctx.lineTo(-3, -1);ctx.lineTo(-4, 5);ctx.lineTo(-12, 5);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(10, 0, 3, 2);
+  ctx.fillRect(-8, 0, 2.5, 2);
+  ctx.restore();
+
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(0, -30);
+  ctx.lineTo(0, -6);
+  ctx.stroke();
+  ctx.restore();
+
+  // 공격 모션 중일 때는 별도 검을 중복 렌더링하지 않고 통합 스윙 모션에서 한 번만 렌더링
+  const isSwordSwinging = (opts && typeof opts.swordSwingProg === "number" && opts.swordSwingProg >= 0);
+  if (!isSwordSwinging) {
+    drawUnifiedKnightGreatsword(ctx, t, opts, null, null);
+  }
+
+  ctx.restore();
+}
+
+function drawRealisticSDMage(ctx, t, opts) {
+  const m = getPoseMetrics(t, opts.pose);
+  const hairSway = Math.sin(t * 4.4) * 7 + (opts.pose === "walk" ? Math.sin(t * 7) * 5 : 0);
+  drawGroundShadow(ctx, 50, 15, 0.5);
+
+  ctx.save();
+  ctx.translate(0, m.bobY);
+  ctx.rotate(m.tilt * 0.85);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const hairGrad = ctx.createLinearGradient(0, -52, 0, 48);
+  hairGrad.addColorStop(0, "#f5d0fe");
+  hairGrad.addColorStop(0.5, "#c084fc");
+  hairGrad.addColorStop(1, "#6b21a8");
+  ctx.fillStyle = hairGrad;
+  [-1, 1].forEach(side => {
+    ctx.beginPath();
+    ctx.moveTo(side * 16, -34);
+    ctx.bezierCurveTo(
+      side * (38 + hairSway * 0.6), -26,
+      side * (44 + hairSway), 14,
+      side * (28 + hairSway * 1.15), 42
+    );
+    ctx.bezierCurveTo(
+      side * (20 + hairSway * 0.7), 24,
+      side * (24 + hairSway * 0.35), -8,
+      side * 12, -24
+    );
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  const robeGrad = ctx.createRadialGradient(-8, 0, 6, 0, 18, 46);
+  robeGrad.addColorStop(0, "#7c3aed");
+  robeGrad.addColorStop(0.55, "#3b0764");
+  robeGrad.addColorStop(1, "#140524");
+  ctx.fillStyle = robeGrad;
+  ctx.strokeStyle = opts.rim ? "#f5d0fe" : "#a855f7";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-16, -12);
+  ctx.quadraticCurveTo(-13, 6, -30, 50);
+  ctx.bezierCurveTo(-12, 56, 12, 56, 30, 50);
+  ctx.quadraticCurveTo(13, 6, 16, -12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-13, 4);
+  ctx.quadraticCurveTo(0, 8, 13, 4);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#e9d5ff";
+  ctx.lineWidth = 7.5;
+  ctx.beginPath();
+  ctx.moveTo(-16, -8);
+  ctx.quadraticCurveTo(-28 + hairSway * 0.3, 6, -24, 20);
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(0, -34);
+  const faceGrad = ctx.createRadialGradient(-6, -6, 4, 0, 2, 28);
+  faceGrad.addColorStop(0, "#fff1f2");
+  faceGrad.addColorStop(0.6, "#fde2e4");
+  faceGrad.addColorStop(1, "#e9d5ff");
+  ctx.fillStyle = faceGrad;
+  ctx.beginPath();
+  ctx.arc(0, 2, 25, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(244, 114, 182, 0.38)";
+  ctx.beginPath();
+  ctx.ellipse(12, 9, 5, 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(-9, 9, 4.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#d8b4fe";
+  ctx.beginPath();
+  ctx.arc(0, -3, 26, Math.PI * 1.02, Math.PI * 1.98);
+  ctx.quadraticCurveTo(14, 8, 8, 1);
+  ctx.quadraticCurveTo(0, 10, -7, 1);
+  ctx.quadraticCurveTo(-15, 9, -21, 3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.shadowColor = "#e879f9";
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = "#9333ea";
+  ctx.beginPath();
+  ctx.ellipse(8, 5, 4.8, 5.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(-7, 5, 4.5, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(9.6, 3.2, 1.9, 0, Math.PI * 2);
+  ctx.arc(-5.4, 3.2, 1.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  const hatGrad = ctx.createLinearGradient(-34, -56, 34, -10);
+  hatGrad.addColorStop(0, "#9333ea");
+  hatGrad.addColorStop(0.55, "#4c1d95");
+  hatGrad.addColorStop(1, "#1e1b4b");
+  ctx.fillStyle = hatGrad;
+  ctx.strokeStyle = "#e9d5ff";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(0, -15, 42, 11, -0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-24, -16);
+  ctx.bezierCurveTo(-12, -52, 10 + hairSway * 0.6, -66, 26 + hairSway * 0.8, -58);
+  ctx.bezierCurveTo(16, -42, 22, -26, 24, -16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // 시전 모션 중일 때는 통합 지팡이 모션에서 한 번만 렌더링
+  const isMageCasting = (opts && typeof opts.wandCastProg === "number" && opts.wandCastProg >= 0);
+  if (!isMageCasting) {
+    drawUnifiedMageStaff(ctx, t, opts, null, null);
+  }
+
+  ctx.restore();
+}
+
+function drawRealisticSDArcher(ctx, t, opts) {
+  const m = getPoseMetrics(t, opts.pose);
+  const tailWave = Math.sin(t * 5.2) * 8 + (opts.pose === "walk" ? -9 : 0);
+  drawGroundShadow(ctx, 48, 14, 0.48);
+
+  ctx.save();
+  ctx.translate(0, m.bobY);
+  ctx.rotate(m.tilt * 0.85);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.moveTo(-14, -38);
+  ctx.bezierCurveTo(-36, -44, -46 + tailWave, -12, -32 + tailWave, 18);
+  ctx.bezierCurveTo(-24 + tailWave * 0.6, -4, -18, -22, -10, -32);
+  ctx.closePath();
+  ctx.fill();
+
+  [-9, 9].forEach((lx, i) => {
+    const sy = i === 0 ? m.legSwing * 0.55 : -m.legSwing * 0.55;
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(lx, 22);
+    ctx.lineTo(lx + sy * 0.25, 42 + sy * 0.4);
+    ctx.stroke();
+
+    ctx.fillStyle = "#065f46";
+    ctx.beginPath();
+    ctx.roundRect(lx - 6 + sy * 0.25, 40 + sy * 0.4, 13, 14, 5);
+    ctx.fill();
+  });
+
+  const tunicGrad = ctx.createLinearGradient(-20, -14, 20, 32);
+  tunicGrad.addColorStop(0, "#10b981");
+  tunicGrad.addColorStop(0.6, "#047857");
+  tunicGrad.addColorStop(1, "#022c22");
+  ctx.fillStyle = tunicGrad;
+  ctx.strokeStyle = opts.rim ? "#a7f3d0" : "#34d399";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-15, -13);
+  ctx.quadraticCurveTo(-11, 2, -23, 28);
+  ctx.quadraticCurveTo(0, 33, 23, 28);
+  ctx.quadraticCurveTo(11, 2, 15, -13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(0, -35);
+  const skin = ctx.createRadialGradient(-5, -4, 3, 0, 2, 25);
+  skin.addColorStop(0, "#fff7ed");
+  skin.addColorStop(1, "#fed7aa");
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(2, 3, 23, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(251, 113, 133, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(12, 9, 4.5, 2.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fed7aa";
+  ctx.beginPath();
+  ctx.moveTo(-18, 2);
+  ctx.quadraticCurveTo(-32, -8, -40, -5);
+  ctx.quadraticCurveTo(-28, 7, -19, 10);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(2, -3, 24, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.quadraticCurveTo(14, 7, 7, 0);
+  ctx.quadraticCurveTo(0, 8, -8, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#059669";
+  ctx.beginPath();
+  ctx.ellipse(10, 5, 4.2, 5.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(-4, 5, 3.8, 4.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(11.2, 3.2, 1.6, 0, Math.PI * 2);
+  ctx.arc(-2.8, 3.2, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 활 발사 모션 중일 때는 통합 활 모션에서 한 번만 렌더링
+  const isArcherShooting = (opts && typeof opts.bowShootProg === "number" && opts.bowShootProg >= 0);
+  if (!isArcherShooting) {
+    drawUnifiedArcherBow(ctx, t, opts, null, null);
+  }
+
+  ctx.restore();
+}
+
+function drawRealisticSDVampire(ctx, t, opts) {
+  const m = getPoseMetrics(t, opts.pose);
+  drawGroundShadow(ctx, 52, 15, 0.52);
+
+  ctx.save();
+  ctx.translate(0, m.bobY);
+  ctx.rotate(m.tilt);
+
+  const capeGrad = ctx.createLinearGradient(0, -54, 0, 54);
+  capeGrad.addColorStop(0, "#be123c");
+  capeGrad.addColorStop(0.5, "#4c0519");
+  capeGrad.addColorStop(1, "#09040e");
+  ctx.fillStyle = capeGrad;
+  ctx.strokeStyle = opts.rim ? "#fb7185" : "#881337";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-34, -48);
+  ctx.lineTo(-42, 50);
+  ctx.quadraticCurveTo(0, 58, 42, 50);
+  ctx.lineTo(34, -48);
+  ctx.lineTo(14, -22);
+  ctx.lineTo(-14, -22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#181224";
+  ctx.beginPath();
+  ctx.roundRect(-20, -14, 40, 46, 12);
+  ctx.fill();
+  ctx.fillStyle = "#f43f5e";
+  ctx.beginPath();
+  ctx.arc(0, -4, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(0, -35);
+  const paleGrad = ctx.createRadialGradient(-6, -6, 3, 0, 0, 26);
+  paleGrad.addColorStop(0, "#f8fafc");
+  paleGrad.addColorStop(0.65, "#cbd5e1");
+  paleGrad.addColorStop(1, "#64748b");
+  ctx.fillStyle = paleGrad;
+  ctx.beginPath();
+  ctx.arc(0, 2, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#090612";
+  ctx.beginPath();
+  ctx.arc(0, -3, 25, Math.PI, Math.PI * 2);
+  ctx.lineTo(22, 6);
+  ctx.lineTo(10, -2);
+  ctx.lineTo(0, 7);
+  ctx.lineTo(-10, -2);
+  ctx.lineTo(-22, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.shadowColor = "#f43f5e";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#f43f5e";
+  ctx.beginPath();
+  ctx.ellipse(8, 4, 4.5, 3.6, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(-7, 4, 4.2, 3.4, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(-7, -8, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(7, 7, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function drawRealisticSDSlime(ctx, t, opts) {
+  const m = getPoseMetrics(t, opts.pose);
+  const squishX = 1 + Math.sin(t * 5) * 0.1;
+  const squishY = 1 - Math.sin(t * 5) * 0.08;
+  drawGroundShadow(ctx, 48 * squishX, 14, 0.48);
+
+  ctx.save();
+  ctx.translate(0, 8 + m.bobY * 0.7);
+  ctx.scale(squishX, squishY);
+
+  const slimeGrad = ctx.createRadialGradient(-10, -16, 4, 0, 4, 38);
+  slimeGrad.addColorStop(0, "rgba(233, 213, 255, 0.88)");
+  slimeGrad.addColorStop(0.55, "rgba(126, 34, 206, 0.82)");
+  slimeGrad.addColorStop(1, "rgba(30, 10, 60, 0.94)");
+  ctx.fillStyle = slimeGrad;
+  ctx.strokeStyle = opts.rim ? "#f5d0fe" : "#c084fc";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-30, 22);
+  ctx.bezierCurveTo(-34, -18, -14, -32, 0, -32);
+  ctx.bezierCurveTo(14, -32, 34, -18, 30, 22);
+  ctx.quadraticCurveTo(0, 28, -30, 22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  const corePulse = 1 + Math.sin(t * 6) * 0.12;
+  ctx.fillStyle = "#e879f9";
+  ctx.beginPath();
+  ctx.arc(0, 4, 9 * corePulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(-9, -2, 3.8, 0, Math.PI * 2);
+  ctx.arc(9, -2, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#140524";
+  ctx.beginPath();
+  ctx.arc(-8.5, -1.5, 1.8, 0, Math.PI * 2);
+  ctx.arc(9.5, -1.5, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+  ctx.beginPath();
+  ctx.ellipse(-13, -18, 7, 3.5, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawRealisticSDBat(ctx, t, opts) {
+  const flap = Math.sin(t * 8.5) * 0.45;
+  const hoverY = Math.cos(t * 5) * 5;
+  drawGroundShadow(ctx, 42, 12, 0.38);
+
+  ctx.save();
+  ctx.translate(0, -6 + hoverY);
+
+  [-1, 1].forEach(side => {
+    ctx.save();
+    ctx.translate(side * 12, -2);
+    ctx.scale(side, 1);
+    ctx.rotate(flap);
+    ctx.fillStyle = "#3b0764";
+    ctx.strokeStyle = opts.rim ? "#f0abfc" : "#a855f7";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(22, -24, 48, -10);
+    ctx.quadraticCurveTo(36, 4, 28, 12);
+    ctx.quadraticCurveTo(18, 4, 14, 12);
+    ctx.quadraticCurveTo(6, 4, 0, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  [-10, 10].forEach((ex, i) => {
+    ctx.fillStyle = "#581c87";
+    ctx.beginPath();
+    ctx.moveTo(ex - 5, -12);
+    ctx.lineTo(ex + (i === 0 ? -4 : 4), -28);
+    ctx.lineTo(ex + 5, -12);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  ctx.fillStyle = "#2e1065";
+  ctx.strokeStyle = "#d8b4fe";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowColor = "#fb7185";
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = "#fda4af";
+  ctx.beginPath();
+  ctx.arc(-6, -2, 3.2, 0, Math.PI * 2);
+  ctx.arc(6, -2, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(-4, 6);ctx.lineTo(-2, 10);ctx.lineTo(0, 6);
+  ctx.moveTo(0, 6);ctx.lineTo(2, 10);ctx.lineTo(4, 6);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawRealisticSDGolem(ctx, t, opts) {
+  const m = getPoseMetrics(t, opts.pose);
+  drawGroundShadow(ctx, 56, 16, 0.56);
+
+  ctx.save();
+  ctx.translate(0, m.bobY * 0.7);
+
+  [-14, 14].forEach((lx, idx) => {
+    const sy = idx === 0 ? m.legSwing * 0.35 : -m.legSwing * 0.35;
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(lx - 9, 24 + sy, 18, 26, 4);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  const bodyGrad = ctx.createLinearGradient(-28, -28, 28, 28);
+  bodyGrad.addColorStop(0, "#64748b");
+  bodyGrad.addColorStop(0.6, "#334155");
+  bodyGrad.addColorStop(1, "#0f172a");
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = opts.rim ? "#e9d5ff" : "#94a3b8";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-24, -26);
+  ctx.lineTo(24, -26);
+  ctx.lineTo(30, 0);
+  ctx.lineTo(22, 28);
+  ctx.lineTo(-22, 28);
+  ctx.lineTo(-30, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowColor = "#c084fc";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#e879f9";
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(9, 2);
+  ctx.lineTo(0, 14);
+  ctx.lineTo(-9, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = "#f0abfc";
+  ctx.fillRect(-13, -15, 8, 4);
+  ctx.fillRect(5, -15, 8, 4);
+
+  [-34, 34].forEach((ax, idx) => {
+    const ay = idx === 0 ? Math.sin(t * 4) * 5 : -Math.sin(t * 4) * 5;
+    ctx.fillStyle = "#475569";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(ax - 9, -6 + ay, 18, 20, 5);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  ctx.restore();
+}
+
+function drawRealisticSDWatcher(ctx, t, opts) {
+  const hoverY = Math.sin(t * 4.2) * 5;
+  drawGroundShadow(ctx, 44, 13, 0.42);
+
+  ctx.save();
+  ctx.translate(0, -4 + hoverY);
+
+  for (let i = -2; i <= 2; i++) {
+    const wave = Math.sin(t * 6 + i) * 7;
+    ctx.strokeStyle = "#a855f7";
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(i * 7, 16);
+    ctx.quadraticCurveTo(i * 10 + wave, 32, i * 8 - wave * 0.5, 46);
+    ctx.stroke();
+  }
+
+  const eyeOuter = ctx.createRadialGradient(-8, -10, 4, 0, 0, 28);
+  eyeOuter.addColorStop(0, "#ffffff");
+  eyeOuter.addColorStop(0.65, "#e9d5ff");
+  eyeOuter.addColorStop(1, "#581c87");
+  ctx.fillStyle = eyeOuter;
+  ctx.strokeStyle = opts.rim ? "#f5d0fe" : "#c084fc";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  const lookX = Math.cos(t * 2.5) * 4;
+  const lookY = Math.sin(t * 2.1) * 3;
+  ctx.fillStyle = "#7e22ce";
+  ctx.beginPath();
+  ctx.arc(lookX, lookY, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#090612";
+  ctx.beginPath();
+  ctx.arc(lookX, lookY, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(lookX + 3, lookY - 3, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawRealisticSDDragon(ctx, t, opts) {
+  const wingFlap = Math.sin(t * 6.5) * 0.45;
+  const tailWave = Math.sin(t * 5.2) * 14;
+  const hoverY = Math.cos(t * 4) * 5;
+  drawGroundShadow(ctx, 56, 15, 0.46);
+
+  ctx.save();
+  ctx.translate(0, -4 + hoverY);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const tailGrad = ctx.createLinearGradient(-16, 12, -58, 22);
+  tailGrad.addColorStop(0, "#581c87");
+  tailGrad.addColorStop(1, "#c084fc");
+  ctx.strokeStyle = tailGrad;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(-14, 14);
+  ctx.bezierCurveTo(-32, 18 + tailWave * 0.5, -46, 6 - tailWave * 0.4, -62, 16 + tailWave);
+  ctx.stroke();
+
+  ctx.fillStyle = "#e879f9";
+  ctx.beginPath();
+  ctx.moveTo(-62, 16 + tailWave);
+  ctx.lineTo(-74, 10 + tailWave);
+  ctx.lineTo(-68, 17 + tailWave);
+  ctx.lineTo(-74, 23 + tailWave);
+  ctx.closePath();
+  ctx.fill();
+
+  [-1, 1].forEach(side => {
+    ctx.save();
+    ctx.translate(side * 12, -10);
+    ctx.scale(side, 1);
+    ctx.rotate(wingFlap);
+    const wGrad = ctx.createLinearGradient(0, -10, 52, -24);
+    wGrad.addColorStop(0, "#4c1d95");
+    wGrad.addColorStop(1, "#a855f7");
+    ctx.fillStyle = wGrad;
+    ctx.strokeStyle = opts.rim ? "#f5d0fe" : "#c084fc";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.bezierCurveTo(18, -26, 42, -32, 56, -14);
+    ctx.quadraticCurveTo(38, -2, 26, 10);
+    ctx.quadraticCurveTo(14, 4, 0, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  const bodyGrad = ctx.createRadialGradient(-8, -12, 5, 0, 0, 34);
+  bodyGrad.addColorStop(0, "#7e22ce");
+  bodyGrad.addColorStop(0.65, "#2e1065");
+  bodyGrad.addColorStop(1, "#0f0720");
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = "#d8b4fe";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  [-12, 12].forEach((hx, idx) => {
+    ctx.fillStyle = "#f3e8ff";
+    ctx.beginPath();
+    ctx.moveTo(hx - 5, -24);
+    ctx.quadraticCurveTo(hx + (idx === 0 ? -12 : 12), -42, hx + (idx === 0 ? -6 : 6), -46);
+    ctx.quadraticCurveTo(hx + 2, -34, hx + 5, -24);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  ctx.shadowColor = "#f472b6";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#f472b6";
+  ctx.beginPath();
+  ctx.ellipse(-9, -2, 4.8, 5.5, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(9, -2, 4.8, 5.5, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(-8, -3.5, 1.8, 0, Math.PI * 2);
+  ctx.arc(10, -3.5, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+}
+
+function drawRealisticSDDrake(ctx, t, opts) {
+  const wave = Math.sin(t * 5.6);
+  const hoverY = Math.cos(t * 4.2) * 5;
+  drawGroundShadow(ctx, 54, 15, 0.45);
+
+  ctx.save();
+  ctx.translate(0, -2 + hoverY);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  ctx.strokeStyle = "#be123c";
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(-12, 16);
+  ctx.bezierCurveTo(-30, 22 + wave * 9, -46, 10 - wave * 8, -60, 18 + wave * 12);
+  ctx.stroke();
+
+  [-1, 1].forEach(side => {
+    ctx.save();
+    ctx.translate(side * 10, -8);
+    ctx.scale(side, 1);
+    ctx.rotate(wave * 0.42);
+    ctx.fillStyle = "#881337";
+    ctx.strokeStyle = opts.rim ? "#fda4af" : "#fb7185";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(24, -28, 52, -16);
+    ctx.quadraticCurveTo(34, 4, 18, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  const drakeGrad = ctx.createRadialGradient(-6, -10, 4, 0, 2, 32);
+  drakeGrad.addColorStop(0, "#e11d48");
+  drakeGrad.addColorStop(0.65, "#4c0519");
+  drakeGrad.addColorStop(1, "#14040b");
+  ctx.fillStyle = drakeGrad;
+  ctx.strokeStyle = "#fda4af";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 27, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowColor = "#fbbf24";
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(-8, -2, 4.5, 0, Math.PI * 2);
+  ctx.arc(8, -2, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+}
+
+function getPoseMetrics(t, pose) {
+  if (pose === "walk") {
+    return {
+      bobY: Math.abs(Math.sin(t * 7)) * -6,
+      tilt: Math.sin(t * 7) * 0.06,
+      legSwing: Math.sin(t * 7) * 16,
+      armSwing: -Math.sin(t * 7) * 0.35,
+      actionProg: 0
+    };
+  }
+  if (pose === "action") {
+    const p = (Math.sin(t * 5.5) + 1) * 0.5;
+    return {
+      bobY: -p * 5,
+      tilt: p * 0.1,
+      legSwing: Math.sin(t * 5.5) * 8,
+      armSwing: -0.9 + p * 1.45,
+      actionProg: p
+    };
+  }
+  return {
+    bobY: Math.sin(t * 3) * 3,
+    tilt: Math.sin(t * 2) * 0.02,
+    legSwing: 0,
+    armSwing: Math.sin(t * 3) * 0.08,
+    actionProg: 0
+  };
+}
+
+function drawGroundShadow(ctx, rx, ry, alpha) {
+  ctx.save();
+  ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(0, 56, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -3607,56 +4943,80 @@ function drawDistinctBoss(boss){
   const app=boss.appearance||BOSS_APPEARANCES[0];
   ctx.save();ctx.translate(boss.x,boss.y);
   const b=Math.sin(boss.animTimer)*6;
+  const tSec=boss.animTimer*0.28;
+  const bossOpts={pose:"action",rim:true};
 
-  ctx.strokeStyle=app.trim;ctx.lineWidth=2;ctx.globalAlpha=0.55;
-  ctx.beginPath();ctx.arc(0,b,boss.radius*1.18,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle=app.trim;ctx.lineWidth=2.2;ctx.globalAlpha=0.62;
+  ctx.beginPath();ctx.arc(0,b,boss.radius*1.24,0,Math.PI*2);ctx.stroke();
   ctx.globalAlpha=1;
 
-  ctx.fillStyle=app.body;ctx.strokeStyle=app.trim;ctx.lineWidth=3;
-  if(app.shape==="monolith"||app.shape==="colossus"){
-    ctx.beginPath();ctx.roundRect(-boss.radius*0.82,b-boss.radius*0.95,boss.radius*1.64,boss.radius*1.9,14);ctx.fill();ctx.stroke();
-  }else if(app.shape==="crown"||app.shape==="sovereign"){
-    ctx.beginPath();ctx.arc(0,b,boss.radius*0.92,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.fillStyle=app.trim;ctx.beginPath();ctx.moveTo(-24,b-boss.radius*0.82);ctx.lineTo(-14,b-boss.radius*1.32);ctx.lineTo(0,b-boss.radius*0.95);ctx.lineTo(14,b-boss.radius*1.32);ctx.lineTo(24,b-boss.radius*0.82);ctx.closePath();ctx.fill();
-  }else if(app.shape==="orb_ring"||app.shape==="hourglass_fiend"){
-    ctx.beginPath();ctx.ellipse(0,b,boss.radius*0.78,boss.radius*1.05,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.save();
+  ctx.translate(0,b);
+  ctx.scale(0.88,0.88);
+  if(app.id==="b6"){
+    drawRealisticSDDragon(ctx,tSec,bossOpts);
+  }else if(app.id==="b2"||app.id==="b8"){
+    drawRealisticSDVampire(ctx,tSec,bossOpts);
+  }else if(app.id==="b4"||app.id==="b7"||app.id==="b9"){
+    drawRealisticSDGolem(ctx,tSec,bossOpts);
+  }else if(app.id==="b3"||app.id==="b5"){
+    drawRealisticSDWatcher(ctx,tSec,bossOpts);
+  }else if(app.id==="b1"){
+    drawRealisticSDSlime(ctx,tSec,bossOpts);
   }else{
-    ctx.beginPath();
-    for(let i=0;i<8;i++){const a=Math.PI*2/8*i,rad=boss.radius*(i%2===0?1.02:0.78);if(i===0)ctx.moveTo(Math.cos(a)*rad,b+Math.sin(a)*rad);else ctx.lineTo(Math.cos(a)*rad,b+Math.sin(a)*rad)}
-    ctx.closePath();ctx.fill();ctx.stroke();
+    drawRealisticSDKnight(ctx,tSec,bossOpts);
   }
-
-  ctx.fillStyle=app.eye;ctx.shadowColor=app.trim;ctx.shadowBlur=14;
-  ctx.beginPath();ctx.arc(-11,b-4,5.5,0,Math.PI*2);ctx.arc(11,b-4,5.5,0,Math.PI*2);ctx.fill();
+  ctx.restore();
   ctx.restore();
 }
 
 function drawWeaponAttackOverlay(job,bounce){
-  const localAim=(player.facing===-1)?(Math.PI-(player.aimAngle||0)):(player.aimAngle||0);
+  const rawAim=player.aimAngle||0;
+  const localAim=(player.facing===-1)?Math.atan2(Math.sin(rawAim),-Math.cos(rawAim)):rawAim;
   const pal=getJobWeaponPalette(job);
   if(player.activeMotion==="axe"&&player.axeAnim>0){
     ctx.save();const prog=1-player.axeAnim;drawGiantAxeBody(16,bounce,-1.1+prog*2.2,1.25,player.axeAnim,pal);ctx.restore();return;
   }
   if(player.activeMotion==="sword"&&player.swordAnim>0){
-    ctx.save();const prog=1-player.swordAnim;ctx.translate(4,bounce+1);ctx.rotate(-1.35+prog*2.65);drawRealisticBlade(54,8.5);ctx.restore();return;
+    // 기사 본체가 좌우 반전(player.facing)되므로 로컬 좌표계 기준 조준 각도를 보정하여 검을 휘두름
+    const prog=Math.max(0,Math.min(1,1-player.swordAnim));
+    const heroOpts=getStudioHeroPoseState();
+    const heroT=player.animTimer*0.28;
+    const m=getPoseMetrics(heroT,heroOpts.pose);
+    ctx.save();
+    ctx.translate(0,-14+m.bobY);
+    ctx.scale(0.46,0.46);
+    ctx.rotate(m.tilt);
+    drawUnifiedKnightGreatsword(ctx,heroT,heroOpts,prog,localAim);
+    ctx.restore();
+    return;
   }
   if(player.activeMotion==="bow"&&player.bowAnim>0){
-    ctx.save();const prog=1-player.bowAnim,pull=Math.sin(prog*Math.PI)*11,recoil=Math.sin(prog*Math.PI)*3.5;
-    ctx.translate(8-recoil,bounce+1);ctx.rotate(localAim);
-    const aimGrad=ctx.createLinearGradient(14,0,76,0);aimGrad.addColorStop(0,pal.trail+(player.bowAnim*.75)+")");aimGrad.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.strokeStyle=aimGrad;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(16,0);ctx.lineTo(74,0);ctx.stroke();
-    ctx.strokeStyle=pal.main;ctx.lineWidth=3.2;ctx.lineCap="round";ctx.beginPath();ctx.arc(7,0,18,-1.15,1.15);ctx.stroke();
-    ctx.strokeStyle=pal.core;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(7+18*Math.cos(-1.15),18*Math.sin(-1.15));ctx.lineTo(-4-pull,0);ctx.lineTo(7+18*Math.cos(1.15),18*Math.sin(1.15));ctx.stroke();
-    const arrowX=-4-pull+prog*18;ctx.strokeStyle=pal.core;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(arrowX,0);ctx.lineTo(arrowX+26,0);ctx.stroke();
-    ctx.fillStyle=pal.main;ctx.beginPath();ctx.moveTo(arrowX+32,0);ctx.lineTo(arrowX+22,-6);ctx.lineTo(24+arrowX,0);ctx.lineTo(arrowX+22,6);ctx.closePath();ctx.fill();ctx.restore();return;
+    // 엘프 궁수: 조준 각도(localAim)를 반영해 당김 및 발사 모션을 부드럽게 렌더링
+    const prog=Math.max(0,Math.min(1,1-player.bowAnim));
+    const heroOpts=getStudioHeroPoseState();
+    const heroT=player.animTimer*0.28;
+    const m=getPoseMetrics(heroT,heroOpts.pose);
+    ctx.save();
+    ctx.translate(0,-14+m.bobY);
+    ctx.scale(0.46,0.46);
+    ctx.rotate(m.tilt);
+    drawUnifiedArcherBow(ctx,heroT,heroOpts,prog,localAim);
+    ctx.restore();
+    return;
   }
   if(player.activeMotion==="wand"&&player.wandAnim>0){
-    ctx.save();const prog=1-player.wandAnim,thrust=Math.sin(prog*Math.PI)*8;
-    ctx.translate(6+thrust,bounce-1);ctx.rotate(localAim);
-    ctx.strokeStyle=pal.main;ctx.lineWidth=3.5;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-10,6);ctx.lineTo(24,-4);ctx.stroke();
-    const orbR=5.5+Math.sin(prog*Math.PI)*4.5;
-    ctx.fillStyle=pal.core;ctx.shadowColor=pal.glow;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(26,-5,orbR,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-    ctx.strokeStyle=pal.trail+(player.wandAnim*.85)+")";ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(26,-5,orbR+5+prog*6,0,Math.PI*2);ctx.stroke();ctx.restore();
+    // 공허의 마법사: 조준 각도(localAim)를 반영해 지팡이 시전 모션과 마력 파동을 렌더링
+    const prog=Math.max(0,Math.min(1,1-player.wandAnim));
+    const heroOpts=getStudioHeroPoseState();
+    const heroT=player.animTimer*0.28;
+    const m=getPoseMetrics(heroT,heroOpts.pose);
+    ctx.save();
+    ctx.translate(0,-14+m.bobY);
+    ctx.scale(0.46,0.46);
+    ctx.rotate(m.tilt);
+    drawUnifiedMageStaff(ctx,heroT,heroOpts,prog,localAim);
+    ctx.restore();
   }
 }
 
@@ -3777,7 +5137,8 @@ function renderGame(){
   effects.forEach(ef=>{
     if(typeof ef.x==="number"&&typeof ef.y==="number"&&(Math.abs(ef.x-player.x)>viewHalfW*1.2||Math.abs(ef.y-player.y)>viewHalfH*1.2))return;
     if(ef.type==="arc_slash"){
-      drawSharpCrescentSlash(ef.x,ef.y,ef.angle,ef.radius,Math.max(0,ef.life/ef.maxLife),ef.isEvo);
+      const pr=Math.max(0,ef.life/(ef.maxLife||0.28));
+      drawSharpCrescentSlash(ef.x,ef.y,ef.angle,ef.radius,pr,ef.isEvo);
     }else if(ef.type==="twin_axe_slam"){
       const pr=Math.max(0,ef.life/ef.maxLife),pal=ef.pal||getJobWeaponPalette(getActiveJobIndex());
       const progress=1-pr;
@@ -4040,16 +5401,29 @@ function renderGame(){
   else{
     const bounce=Math.sin(player.animTimer)*(player.isMoving?4:2);
     const job=selectedCharIndex===3?customJobIndex:selectedCharIndex;
-    ctx.fillStyle="rgba(0,0,0,.4)";ctx.beginPath();ctx.ellipse(0,16,18,6,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle="#121217";ctx.strokeStyle="#2d3436";ctx.lineWidth=2.5;
-    ctx.beginPath();ctx.arc(0,bounce,player.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
-    let eye="#ff4757";if(job===1)eye="#a29bfe";else if(job===2)eye="#55efc4";else if(job===4)eye="#f43f5e";
-    ctx.fillStyle=eye;ctx.shadowColor=eye;ctx.shadowBlur=12;
-    ctx.beginPath();ctx.arc(5,bounce-2,4,0,Math.PI*2);ctx.arc(-3,bounce-2,3,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-    if(job===0){ctx.fillStyle="#2d3436";ctx.beginPath();ctx.moveTo(-8,bounce-12);ctx.quadraticCurveTo(-18,bounce-28,-12,bounce-32);ctx.quadraticCurveTo(-6,bounce-20,-2,bounce-15);ctx.moveTo(4,bounce-12);ctx.quadraticCurveTo(14,bounce-28,8,bounce-32);ctx.quadraticCurveTo(2,bounce-20,0,bounce-15);ctx.fill()}
-    else if(job===1){ctx.fillStyle="#2d3436";ctx.beginPath();ctx.arc(0,bounce-4,21,Math.PI*.85,Math.PI*.15,false);ctx.lineTo(0,bounce-32);ctx.closePath();ctx.fill()}
-    else if(job===4){ctx.fillStyle="#4c0519";ctx.beginPath();ctx.moveTo(-14,bounce-14);ctx.lineTo(-4,bounce-26);ctx.lineTo(2,bounce-14);ctx.moveTo(4,bounce-14);ctx.lineTo(14,bounce-26);ctx.lineTo(16,bounce-12);ctx.closePath();ctx.fill()}
-    else{ctx.fillStyle="#2d3436";ctx.beginPath();ctx.moveTo(-12,bounce-2);ctx.lineTo(-26,bounce-10);ctx.lineTo(-14,bounce+4);ctx.closePath();ctx.fill()}
+    const heroOpts=getStudioHeroPoseState();
+    if(job===0&&player.activeMotion==="sword"&&player.swordAnim>0){
+      heroOpts.swordSwingProg=Math.max(0,Math.min(1,1-player.swordAnim));
+    }else if(job===1&&player.activeMotion==="wand"&&player.wandAnim>0){
+      heroOpts.wandCastProg=Math.max(0,Math.min(1,1-player.wandAnim));
+    }else if(job===2&&player.activeMotion==="bow"&&player.bowAnim>0){
+      heroOpts.bowShootProg=Math.max(0,Math.min(1,1-player.bowAnim));
+    }
+    const heroT=player.animTimer*0.28;
+
+    ctx.save();
+    ctx.translate(0,-14);
+    ctx.scale(0.46,0.46);
+    if(job===0){
+      drawRealisticSDKnight(ctx,heroT,heroOpts);
+    }else if(job===1){
+      drawRealisticSDMage(ctx,heroT,heroOpts);
+    }else if(job===2){
+      drawRealisticSDArcher(ctx,heroT,heroOpts);
+    }else{
+      drawRealisticSDVampire(ctx,heroT,heroOpts);
+    }
+    ctx.restore();
     drawWeaponAttackOverlay(job,bounce);
   }
   ctx.restore();
