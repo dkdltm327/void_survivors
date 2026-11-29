@@ -1534,7 +1534,7 @@ window.addEventListener("keydown",e=>{
 },{capture:true});
 window.addEventListener("keyup",e=>keys[(e.key||"").toLowerCase()]=false);
 window.addEventListener("beforeunload",e=>{
-  if(gameState==="PLAYING"||gameState==="PAUSED"||gameState==="LEVEL_UP"||gameState==="ROULETTE"){
+  if(gameState==="TITLE"||gameState==="CUSTOMIZING"||gameState==="PLAYING"||gameState==="PAUSED"||gameState==="LEVEL_UP"||gameState==="ROULETTE"){
     e.preventDefault();
     e.returnValue="";
   }
@@ -2177,7 +2177,8 @@ function updateGame(dt){
   player.weapons.forEach(w=>{
     const baseCd=getSafeWeaponCd(w,0.9);
     w.timer=(Number(w.timer)||0)+dt;
-    const effCd=Math.max(0.14,baseCd*cdMult);
+    const ignoresCooldownReduction=(w.id==="axe"||w.id==="evo_axe");
+    const effCd=ignoresCooldownReduction?Math.max(0.14,baseCd):Math.max(0.14,baseCd*cdMult);
     while(w.timer>=effCd){
       triggerWeapon(w);
       w.timer-=effCd;
@@ -2625,6 +2626,7 @@ function applyBossRewardChoice(ch){
 
 function triggerRoulette(){
   const isEn=currentUiLang==="en";
+  const prevState=(gameState==="LEVEL_UP")?"LEVEL_UP":"PLAYING";
   gameState="ROULETTE";
   setRouletteModalVisible(true);
   const m=document.getElementById("roulette-modal");
@@ -2634,6 +2636,19 @@ function triggerRoulette(){
   if(titleEl)titleEl.innerText=isEn?"🎁 Boss Core Chest Opened!":"🎁 보스 코어 상자 획득!";
   if(sub)sub.innerText=isEn?"Full HP Restored + All Gems Magnetized":"체력 완전 회복 + 전체 자석 발동 완료";
   m.style.display="flex";
+
+  const finishRoulette=()=>{
+    setRouletteModalVisible(false);
+    if(prevState==="LEVEL_UP"||document.getElementById("level-modal").style.display==="flex"){
+      gameState="LEVEL_UP";
+    }else if(player.exp>=player.maxExp){
+      gameState="PLAYING";
+      gainExp(0);
+    }else{
+      gameState="PLAYING";
+      lastFrameTime=performance.now();
+    }
+  };
 
   const allMaxed=areAllWeaponsMaxed();
   if(allMaxed){
@@ -2651,7 +2666,7 @@ function triggerRoulette(){
         const picked=rewardPool[Math.random()*rewardPool.length|0];
         applyBossRewardChoice(picked);
         slot.innerHTML=`<span style="color:#e2d4ff">${isEn?"✨ Boss Chest Reward!":"✨ 보스 상자 보상!"}</span><br><span style="font-size:1.4rem">${picked.icon} ${picked.name}</span><span style="font-size:.82rem;color:#d0c4f0">${picked.desc}</span>`;
-        setTimeout(()=>{setRouletteModalVisible(false);gameState="PLAYING"},1600);
+        setTimeout(finishRoulette,1600);
       }
     },95);
     return;
@@ -2666,7 +2681,7 @@ function triggerRoulette(){
     const picked=fallbackPool[Math.random()*fallbackPool.length|0];
     applyBossRewardChoice(picked);
     slot.innerHTML=`<span style="font-size:1.5rem">${picked.icon} ${picked.name}</span>`;
-    setTimeout(()=>{setRouletteModalVisible(false);gameState="PLAYING"},1500);
+    setTimeout(finishRoulette,1500);
     return;
   }
 
@@ -2680,9 +2695,7 @@ function triggerRoulette(){
       skillChoices.forEach(sc=>applyBossRewardChoice(sc));
       const summaryHtml=skillChoices.map(sc=>`<div style="font-size:1.05rem;margin:2px 0">${sc.icon} <b>${escapeHtml(sc.name)}</b> <span style="color:#c8b6ff">(${escapeHtml(sc.label)})</span></div>`).join("");
       slot.innerHTML=`<span style="color:#e2d4ff">${isEn?`✨ ${skillChoices.length} Skill Reward(s)!`:`✨ 스킬 ${skillChoices.length}개 획득!`}</span>${summaryHtml}`;
-      summaryHtml=skillChoices.map(sc=>`<div style="font-size:1.05rem;margin:2px 0">${sc.icon} <b>${escapeHtml(sc.name)}</b> <span style="color:#c8b6ff">(${escapeHtml(sc.label)})</span></div>`).join("");
-      slot.innerHTML=`<span style="color:#e2d4ff">${isEn?`✨ ${skillChoices.length} Skill Reward(s)!`:`✨ 스킬 ${skillChoices.length}개 획득!`}</span>${summaryHtml}`;
-      setTimeout(()=>{setRouletteModalVisible(false);gameState="PLAYING"},1750);
+      setTimeout(finishRoulette,1750);
     }
   },95);
 }
@@ -3289,8 +3302,7 @@ function updateHUD(){
 
 function gainExp(amount){
   const gained=Math.max(0,Number(amount)||0);
-  if(gained<=0)return;
-  player.exp+=gained;
+  if(gained>0)player.exp+=gained;
   let leveledUp=false;
   while(player.exp>=player.maxExp){
     player.exp-=player.maxExp;
@@ -3300,7 +3312,7 @@ function gainExp(amount){
     leveledUp=true;
   }
   updateHUD();
-  if(leveledUp&&gameState==="PLAYING"){
+  if((leveledUp||player.exp>=player.maxExp)&&gameState==="PLAYING"){
     openLevelUpModal();
   }
 }
@@ -3352,9 +3364,42 @@ function buildUpgradeChoices(){
     return curLvl===5&&isEvolved;
   });
 
+  // 실제 보유 중인 무기(원본/진화 포함)와 진화 가능 조합식을 매핑하는 헬퍼
+  const getValidEvolutionsForPassive=(passiveId)=>{
+    const linkedEntries=UPGRADE_SYSTEM_INDEX.evolutionsByReqPassive.get(passiveId)||[];
+    return linkedEntries
+      .map(entry=>entry.item)
+      .filter(ev=>{
+        if(!ev||ev.reqP!==passiveId)return false;
+        const alreadyEvolved=(player.weapons||[]).some(ow=>ow&&(ow.id===ev.id||ow.req===ev.req));
+        if(alreadyEvolved)return false;
+        const hasBaseWeapon=(player.weapons||[]).some(ow=>ow&&ow.id===ev.req);
+        return hasBaseWeapon;
+      });
+  };
+
+  const getValidEvolutionForWeapon=(weaponId)=>{
+    const evoEntry=UPGRADE_SYSTEM_INDEX.evolutionByBaseWeapon.get(weaponId);
+    const evoTarget=evoEntry?evoEntry.item:null;
+    if(!evoTarget||evoTarget.req!==weaponId)return null;
+    const alreadyEvolved=(player.weapons||[]).some(ow=>ow&&(ow.id===evoTarget.id||ow.req===weaponId));
+    if(alreadyEvolved)return null;
+    const reqPartDef=getDefByIdFromIndex(evoTarget.reqP);
+    if(!reqPartDef)return null;
+    return evoTarget;
+  };
+
+  const isWeaponAlreadyEvolvedOrMaxed=(baseWeaponId)=>{
+    return (player.weapons||[]).some(ow=>{
+      if(!ow)return false;
+      if(ow.id===baseWeaponId)return isWeaponMaxed(ow);
+      return ow.req===baseWeaponId;
+    });
+  };
+
   // 1) INDEX 기준 즉시 합성 가능한 진화 무기 (보유 무기 Lv.6 + 요구 패시브/스킬 Lv.6 충족 시)
   EVOLVED_WEAPONS.forEach((evo,evoIndex)=>{
-    const alreadyOwned=(player.weapons||[]).some(w=>w&&w.id===evo.id);
+    const alreadyOwned=(player.weapons||[]).some(w=>w&&(w.id===evo.id||w.req===evo.req));
     const baseWeaponLvl=getOwnedItemLevelById(evo.req);
     const reqPartLvl=getOwnedItemLevelById(evo.reqP);
     const reqPartDef=getDefByIdFromIndex(evo.reqP);
@@ -3385,11 +3430,10 @@ function buildUpgradeChoices(){
     if(!w||isWeaponMaxed(w))return;
     if(hasSingleLevelUpWeapon&&curLvl>=6)return;
     if(curLvl<6){
-      const evoEntry=UPGRADE_SYSTEM_INDEX.evolutionByBaseWeapon.get(w.id);
-      const evoTarget=evoEntry?evoEntry.item:null;
-      const isFusionIngredient=Boolean(evoTarget&&!(player.weapons||[]).some(ow=>ow&&ow.id===evoTarget.id));
+      const evoTarget=getValidEvolutionForWeapon(w.id);
       const reqPartDef=evoTarget?getDefByIdFromIndex(evoTarget.reqP):null;
       const reqPartName=reqPartDef?getItemName(reqPartDef):"";
+      const isFusionIngredient=Boolean(evoTarget&&reqPartName);
       candidatePool.push({
         indexKey:`WPN_${wIndex}_${w.id}`,
         category:"weapon",
@@ -3397,7 +3441,7 @@ function buildUpgradeChoices(){
         isNew:false,
         lvl:curLvl+1,
         recommended:isFusionIngredient,
-        fusionHint:evoTarget
+        fusionHint:isFusionIngredient
           ?(isEn
             ?`Fusion → ${getItemName(evoTarget)} (Need: ${reqPartName} Lv.6)`
             :`합성 → ${getItemName(evoTarget)} (필요 재료: ${reqPartName} Lv.6)`)
@@ -3426,14 +3470,11 @@ function buildUpgradeChoices(){
     }
   });
 
-  // 4) 보유 패시브 강화 (INDEX 기반 합성 연계 추천)
+  // 4) 보유 패시브 강화 (실제 보유 무기 기반 합성 연계가 있을 때만 추천)
   (player.passives||[]).forEach((p,pIndex)=>{
     const curLvl=Number(p&&p.lvl)||1;
     if(p&&curLvl<6){
-      const linkedEntries=UPGRADE_SYSTEM_INDEX.evolutionsByReqPassive.get(p.id)||[];
-      const activeLinkedEvos=linkedEntries
-        .map(entry=>entry.item)
-        .filter(ev=>!(player.weapons||[]).some(ow=>ow&&ow.id===ev.id));
+      const activeLinkedEvos=getValidEvolutionsForPassive(p.id);
       const isFusionPassive=activeLinkedEvos.length>0;
       const evoNames=activeLinkedEvos.map(ev=>getItemName(ev)).join(", ");
       candidatePool.push({
@@ -3443,10 +3484,10 @@ function buildUpgradeChoices(){
         isNew:false,
         lvl:curLvl+1,
         recommended:isFusionPassive,
-        fusionHint:linkedEntries.length>0
+        fusionHint:isFusionPassive
           ?(isEn
-            ?`Fusion Weapon: ${linkedEntries.map(entry=>getItemName(entry.item)).join(", ")}`
-            :`합성 무기: ${linkedEntries.map(entry=>getItemName(entry.item)).join(", ")}`)
+            ?`Fusion Weapon: ${evoNames}`
+            :`합성 무기: ${evoNames}`)
           :"",
         recommendReason:isFusionPassive
           ?(isEn?`Fusion Weapon: ${evoNames}`:`합성 무기: ${evoNames}`)
@@ -3460,12 +3501,13 @@ function buildUpgradeChoices(){
     ALL_WEAPONS.forEach((w,wIdx)=>{
       const owned=(player.weapons||[]).some(ow=>ow&&ow.id===w.id);
       const evoOwned=(player.weapons||[]).some(ow=>ow&&ow.req===w.id);
-      if(!owned&&!evoOwned&&(w.uniqueJob===null||w.uniqueJob===undefined||w.uniqueJob===activeJob)){
+      const alreadyDone=isWeaponAlreadyEvolvedOrMaxed(w.id);
+      if(!owned&&!evoOwned&&!alreadyDone&&(w.uniqueJob===null||w.uniqueJob===undefined||w.uniqueJob===activeJob)){
         const evoEntry=UPGRADE_SYSTEM_INDEX.evolutionByBaseWeapon.get(w.id);
         const evoTarget=evoEntry?evoEntry.item:null;
-        const matchesOwnedPart=Boolean(evoTarget&&getOwnedItemLevelById(evoTarget.reqP)>0);
         const reqPartDef=evoTarget?getDefByIdFromIndex(evoTarget.reqP):null;
         const reqPartName=reqPartDef?getItemName(reqPartDef):"";
+        const matchesOwnedPart=Boolean(evoTarget&&reqPartName&&getOwnedItemLevelById(evoTarget.reqP)>0);
         candidatePool.push({
           indexKey:`NEW_WPN_${wIdx}_${w.id}`,
           category:"weapon",
@@ -3473,7 +3515,7 @@ function buildUpgradeChoices(){
           isNew:true,
           lvl:1,
           recommended:matchesOwnedPart,
-          fusionHint:evoTarget
+          fusionHint:evoTarget&&reqPartName
             ?(isEn
               ?`Fusion → ${getItemName(evoTarget)} (Need: ${reqPartName})`
               :`합성 → ${getItemName(evoTarget)} (필요 재료: ${reqPartName})`)
@@ -3505,18 +3547,12 @@ function buildUpgradeChoices(){
     });
   }
 
-  // 7) 신규 패시브 (INDEX 기반 보유 무기 연계 추천)
+  // 7) 신규 패시브 (보유 무기 중 해당 패시브를 조합 재료로 쓰는 무기가 실제로 있을 때만 추천)
   if((player.passives||[]).length<3){
     ALL_PASSIVES.forEach((p,pIdx)=>{
       const owned=(player.passives||[]).some(op=>op&&op.id===p.id);
       if(!owned){
-        const linkedEntries=UPGRADE_SYSTEM_INDEX.evolutionsByReqPassive.get(p.id)||[];
-        const activeLinkedEvos=linkedEntries
-          .map(entry=>entry.item)
-          .filter(ev=>
-            (player.weapons||[]).some(ow=>ow&&ow.id===ev.req)&&
-            !(player.weapons||[]).some(ow=>ow&&ow.id===ev.id)
-          );
+        const activeLinkedEvos=getValidEvolutionsForPassive(p.id);
         const matchesOwnedWeapon=activeLinkedEvos.length>0;
         const evoNames=activeLinkedEvos.map(ev=>getItemName(ev)).join(", ");
         candidatePool.push({
@@ -3526,10 +3562,10 @@ function buildUpgradeChoices(){
           isNew:true,
           lvl:1,
           recommended:matchesOwnedWeapon,
-          fusionHint:linkedEntries.length>0
+          fusionHint:matchesOwnedWeapon
             ?(isEn
-              ?`Fusion Weapon: ${linkedEntries.map(entry=>getItemName(entry.item)).join(", ")}`
-              :`합성 무기: ${linkedEntries.map(entry=>getItemName(entry.item)).join(", ")}`)
+              ?`Fusion Weapon: ${evoNames}`
+              :`합성 무기: ${evoNames}`)
             :"",
           recommendReason:matchesOwnedWeapon
             ?(isEn?`Fusion Weapon: ${evoNames}`:`합성 무기: ${evoNames}`)
@@ -3627,9 +3663,13 @@ function applyUpgradeSelection(idx){
   const modal=document.getElementById("level-modal");
   if(modal)modal.style.display="none";
   updateHUD();
+  if(gameState==="ROULETTE"||document.getElementById("roulette-modal").style.display==="flex"){
+    return;
+  }
   if(player.exp>=player.maxExp){
+    gameState="PLAYING";
     gainExp(0);
-  }else if(gameState==="LEVEL_UP"){
+  }else{
     gameState="PLAYING";
     lastFrameTime=performance.now();
   }
