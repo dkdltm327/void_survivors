@@ -1848,8 +1848,8 @@ function checkWaveAndBoss(){
 function spawnEnemy(){
   if(currentBoss)return;
   refreshWaveMonsterPool();
-  const cap=Math.min(125,75+waveNumber*5);
-  if(enemies.length>cap)return;
+  const cap=Math.min(55,32+waveNumber*3);
+  if(enemies.length>=cap)return;
 
   let tpl=activeWaveMonsterPool[Math.random()*activeWaveMonsterPool.length|0];
   if(lastSpawnedKind&&sameKindStreak<3&&Math.random()<0.65){
@@ -2066,7 +2066,7 @@ function updateGame(dt){
     player.x=pClamped.x;player.y=pClamped.y;
   }
 
-  const spawnChance=Math.min(.22,.095+(waveNumber-1)*.012);
+  const spawnChance=Math.min(.14,.055+(waveNumber-1)*.008);
   if(Math.random()<spawnChance)spawnEnemy();
 
   if(shieldPulseRing>0){
@@ -3969,10 +3969,8 @@ function drawRollingCrystal(orb){
 
 function drawVoidEnemy(e){
   ctx.save();ctx.translate(e.x,e.y);
-  const b=Math.sin(e.animTimer)*3.5;
-  const baseFill=e.frozen>0?"#b8e9ff":(e.color||"#1b0f33");
-  const trimCol=e.accent||"#d8c3ff";
-  const sdOpts={pose:e.frozen>0?"idle":"walk",rim:true};
+  const trimCol=e.frozen>0?"#7dd3fc":(e.accent||"#d8c3ff");
+  const sdOpts={pose:e.frozen>0?"idle":"walk",rim:enemies.length<=25,fast:true};
   const tSec=e.animTimer*0.28;
   const scaleFactor=Math.max(0.38,Math.min(0.58,(e.radius||16)/36));
 
@@ -4015,9 +4013,6 @@ function drawVoidEnemy(e){
 
   ctx.save();
   ctx.scale(scaleFactor*(e.facing||1),scaleFactor);
-  if(e.frozen>0){
-    ctx.filter="hue-rotate(175deg) brightness(1.25)";
-  }
   if(arch==="dragon"){
     drawRealisticSDDragon(ctx,tSec,sdOpts);
   }else if(arch==="drake"){
@@ -4032,6 +4027,11 @@ function drawVoidEnemy(e){
     drawRealisticSDSlime(ctx,tSec,sdOpts);
   }
   ctx.restore();
+
+  if(e.frozen>0){
+    ctx.fillStyle="rgba(125,211,252,0.34)";
+    ctx.beginPath();ctx.arc(0,0,e.radius*0.95,0,Math.PI*2);ctx.fill();
+  }
 
   const bw=e.radius*2;
   ctx.fillStyle="rgba(8,5,18,.75)";ctx.fillRect(-bw/2,-e.radius-10,bw,4);
@@ -4526,17 +4526,21 @@ function drawRealisticSDSlime(ctx, t, opts) {
   const m = getPoseMetrics(t, opts.pose);
   const squishX = 1 + Math.sin(t * 5) * 0.1;
   const squishY = 1 - Math.sin(t * 5) * 0.08;
-  drawGroundShadow(ctx, 48 * squishX, 14, 0.48);
+  if (!opts.fast) drawGroundShadow(ctx, 48 * squishX, 14, 0.48);
 
   ctx.save();
   ctx.translate(0, 8 + m.bobY * 0.7);
   ctx.scale(squishX, squishY);
 
-  const slimeGrad = ctx.createRadialGradient(-10, -16, 4, 0, 4, 38);
-  slimeGrad.addColorStop(0, "rgba(233, 213, 255, 0.88)");
-  slimeGrad.addColorStop(0.55, "rgba(126, 34, 206, 0.82)");
-  slimeGrad.addColorStop(1, "rgba(30, 10, 60, 0.94)");
-  ctx.fillStyle = slimeGrad;
+  if (opts.fast) {
+    ctx.fillStyle = "rgba(126, 34, 206, 0.88)";
+  } else {
+    const slimeGrad = ctx.createRadialGradient(-10, -16, 4, 0, 4, 38);
+    slimeGrad.addColorStop(0, "rgba(233, 213, 255, 0.88)");
+    slimeGrad.addColorStop(0.55, "rgba(126, 34, 206, 0.82)");
+    slimeGrad.addColorStop(1, "rgba(30, 10, 60, 0.94)");
+    ctx.fillStyle = slimeGrad;
+  }
   ctx.strokeStyle = opts.rim ? "#f5d0fe" : "#c084fc";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -4576,7 +4580,7 @@ function drawRealisticSDSlime(ctx, t, opts) {
 function drawRealisticSDBat(ctx, t, opts) {
   const flap = Math.sin(t * 8.5) * 0.45;
   const hoverY = Math.cos(t * 5) * 5;
-  drawGroundShadow(ctx, 42, 12, 0.38);
+  if (!opts.fast) drawGroundShadow(ctx, 42, 12, 0.38);
 
   ctx.save();
   ctx.translate(0, -6 + hoverY);
@@ -4619,8 +4623,10 @@ function drawRealisticSDBat(ctx, t, opts) {
   ctx.fill();
   ctx.stroke();
 
-  ctx.shadowColor = "#fb7185";
-  ctx.shadowBlur = 8;
+  if (!opts.fast) {
+    ctx.shadowColor = "#fb7185";
+    ctx.shadowBlur = 8;
+  }
   ctx.fillStyle = "#fda4af";
   ctx.beginPath();
   ctx.arc(-6, -2, 3.2, 0, Math.PI * 2);
@@ -4639,7 +4645,7 @@ function drawRealisticSDBat(ctx, t, opts) {
 
 function drawRealisticSDGolem(ctx, t, opts) {
   const m = getPoseMetrics(t, opts.pose);
-  drawGroundShadow(ctx, 56, 16, 0.56);
+  if (!opts.fast) drawGroundShadow(ctx, 56, 16, 0.56);
 
   ctx.save();
   ctx.translate(0, m.bobY * 0.7);
@@ -4655,11 +4661,15 @@ function drawRealisticSDGolem(ctx, t, opts) {
     ctx.stroke();
   });
 
-  const bodyGrad = ctx.createLinearGradient(-28, -28, 28, 28);
-  bodyGrad.addColorStop(0, "#64748b");
-  bodyGrad.addColorStop(0.6, "#334155");
-  bodyGrad.addColorStop(1, "#0f172a");
-  ctx.fillStyle = bodyGrad;
+  if (opts.fast) {
+    ctx.fillStyle = "#334155";
+  } else {
+    const bodyGrad = ctx.createLinearGradient(-28, -28, 28, 28);
+    bodyGrad.addColorStop(0, "#64748b");
+    bodyGrad.addColorStop(0.6, "#334155");
+    bodyGrad.addColorStop(1, "#0f172a");
+    ctx.fillStyle = bodyGrad;
+  }
   ctx.strokeStyle = opts.rim ? "#e9d5ff" : "#94a3b8";
   ctx.lineWidth = 2.2;
   ctx.beginPath();
@@ -4673,8 +4683,10 @@ function drawRealisticSDGolem(ctx, t, opts) {
   ctx.fill();
   ctx.stroke();
 
-  ctx.shadowColor = "#c084fc";
-  ctx.shadowBlur = 12;
+  if (!opts.fast) {
+    ctx.shadowColor = "#c084fc";
+    ctx.shadowBlur = 12;
+  }
   ctx.fillStyle = "#e879f9";
   ctx.beginPath();
   ctx.moveTo(0, -10);
@@ -4705,7 +4717,7 @@ function drawRealisticSDGolem(ctx, t, opts) {
 
 function drawRealisticSDWatcher(ctx, t, opts) {
   const hoverY = Math.sin(t * 4.2) * 5;
-  drawGroundShadow(ctx, 44, 13, 0.42);
+  if (!opts.fast) drawGroundShadow(ctx, 44, 13, 0.42);
 
   ctx.save();
   ctx.translate(0, -4 + hoverY);
@@ -4721,11 +4733,15 @@ function drawRealisticSDWatcher(ctx, t, opts) {
     ctx.stroke();
   }
 
-  const eyeOuter = ctx.createRadialGradient(-8, -10, 4, 0, 0, 28);
-  eyeOuter.addColorStop(0, "#ffffff");
-  eyeOuter.addColorStop(0.65, "#e9d5ff");
-  eyeOuter.addColorStop(1, "#581c87");
-  ctx.fillStyle = eyeOuter;
+  if (opts.fast) {
+    ctx.fillStyle = "#e9d5ff";
+  } else {
+    const eyeOuter = ctx.createRadialGradient(-8, -10, 4, 0, 0, 28);
+    eyeOuter.addColorStop(0, "#ffffff");
+    eyeOuter.addColorStop(0.65, "#e9d5ff");
+    eyeOuter.addColorStop(1, "#581c87");
+    ctx.fillStyle = eyeOuter;
+  }
   ctx.strokeStyle = opts.rim ? "#f5d0fe" : "#c084fc";
   ctx.lineWidth = 2.2;
   ctx.beginPath();
@@ -4755,17 +4771,21 @@ function drawRealisticSDDragon(ctx, t, opts) {
   const wingFlap = Math.sin(t * 6.5) * 0.45;
   const tailWave = Math.sin(t * 5.2) * 14;
   const hoverY = Math.cos(t * 4) * 5;
-  drawGroundShadow(ctx, 56, 15, 0.46);
+  if (!opts.fast) drawGroundShadow(ctx, 56, 15, 0.46);
 
   ctx.save();
   ctx.translate(0, -4 + hoverY);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  const tailGrad = ctx.createLinearGradient(-16, 12, -58, 22);
-  tailGrad.addColorStop(0, "#581c87");
-  tailGrad.addColorStop(1, "#c084fc");
-  ctx.strokeStyle = tailGrad;
+  if (opts.fast) {
+    ctx.strokeStyle = "#9333ea";
+  } else {
+    const tailGrad = ctx.createLinearGradient(-16, 12, -58, 22);
+    tailGrad.addColorStop(0, "#581c87");
+    tailGrad.addColorStop(1, "#c084fc");
+    ctx.strokeStyle = tailGrad;
+  }
   ctx.lineWidth = 10;
   ctx.beginPath();
   ctx.moveTo(-14, 14);
@@ -4786,10 +4806,14 @@ function drawRealisticSDDragon(ctx, t, opts) {
     ctx.translate(side * 12, -10);
     ctx.scale(side, 1);
     ctx.rotate(wingFlap);
-    const wGrad = ctx.createLinearGradient(0, -10, 52, -24);
-    wGrad.addColorStop(0, "#4c1d95");
-    wGrad.addColorStop(1, "#a855f7");
-    ctx.fillStyle = wGrad;
+    if (opts.fast) {
+      ctx.fillStyle = "#6b21a8";
+    } else {
+      const wGrad = ctx.createLinearGradient(0, -10, 52, -24);
+      wGrad.addColorStop(0, "#4c1d95");
+      wGrad.addColorStop(1, "#a855f7");
+      ctx.fillStyle = wGrad;
+    }
     ctx.strokeStyle = opts.rim ? "#f5d0fe" : "#c084fc";
     ctx.lineWidth = 1.8;
     ctx.beginPath();
@@ -4803,11 +4827,15 @@ function drawRealisticSDDragon(ctx, t, opts) {
     ctx.restore();
   });
 
-  const bodyGrad = ctx.createRadialGradient(-8, -12, 5, 0, 0, 34);
-  bodyGrad.addColorStop(0, "#7e22ce");
-  bodyGrad.addColorStop(0.65, "#2e1065");
-  bodyGrad.addColorStop(1, "#0f0720");
-  ctx.fillStyle = bodyGrad;
+  if (opts.fast) {
+    ctx.fillStyle = "#4c1d95";
+  } else {
+    const bodyGrad = ctx.createRadialGradient(-8, -12, 5, 0, 0, 34);
+    bodyGrad.addColorStop(0, "#7e22ce");
+    bodyGrad.addColorStop(0.65, "#2e1065");
+    bodyGrad.addColorStop(1, "#0f0720");
+    ctx.fillStyle = bodyGrad;
+  }
   ctx.strokeStyle = "#d8b4fe";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -4825,8 +4853,10 @@ function drawRealisticSDDragon(ctx, t, opts) {
     ctx.fill();
   });
 
-  ctx.shadowColor = "#f472b6";
-  ctx.shadowBlur = 12;
+  if (!opts.fast) {
+    ctx.shadowColor = "#f472b6";
+    ctx.shadowBlur = 12;
+  }
   ctx.fillStyle = "#f472b6";
   ctx.beginPath();
   ctx.ellipse(-9, -2, 4.8, 5.5, -0.15, 0, Math.PI * 2);
@@ -4845,7 +4875,7 @@ function drawRealisticSDDragon(ctx, t, opts) {
 function drawRealisticSDDrake(ctx, t, opts) {
   const wave = Math.sin(t * 5.6);
   const hoverY = Math.cos(t * 4.2) * 5;
-  drawGroundShadow(ctx, 54, 15, 0.45);
+  if (!opts.fast) drawGroundShadow(ctx, 54, 15, 0.45);
 
   ctx.save();
   ctx.translate(0, -2 + hoverY);
@@ -4877,11 +4907,15 @@ function drawRealisticSDDrake(ctx, t, opts) {
     ctx.restore();
   });
 
-  const drakeGrad = ctx.createRadialGradient(-6, -10, 4, 0, 2, 32);
-  drakeGrad.addColorStop(0, "#e11d48");
-  drakeGrad.addColorStop(0.65, "#4c0519");
-  drakeGrad.addColorStop(1, "#14040b");
-  ctx.fillStyle = drakeGrad;
+  if (opts.fast) {
+    ctx.fillStyle = "#9f1239";
+  } else {
+    const drakeGrad = ctx.createRadialGradient(-6, -10, 4, 0, 2, 32);
+    drakeGrad.addColorStop(0, "#e11d48");
+    drakeGrad.addColorStop(0.65, "#4c0519");
+    drakeGrad.addColorStop(1, "#14040b");
+    ctx.fillStyle = drakeGrad;
+  }
   ctx.strokeStyle = "#fda4af";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -4889,8 +4923,10 @@ function drawRealisticSDDrake(ctx, t, opts) {
   ctx.fill();
   ctx.stroke();
 
-  ctx.shadowColor = "#fbbf24";
-  ctx.shadowBlur = 10;
+  if (!opts.fast) {
+    ctx.shadowColor = "#fbbf24";
+    ctx.shadowBlur = 10;
+  }
   ctx.fillStyle = "#fde047";
   ctx.beginPath();
   ctx.arc(-8, -2, 4.5, 0, Math.PI * 2);
