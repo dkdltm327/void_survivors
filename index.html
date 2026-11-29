@@ -1455,7 +1455,7 @@ const ALL_PASSIVES=[
   {id:"p_crit",name:"치명타 확률",icon:"🎯",desc:"공격 시 2배 치명타 피해를 입힐 확률을 부여합니다."}
 ];
 
-const player={x:0,y:0,radius:18,speed:3.1,hp:160,maxHp:160,exp:0,maxExp:500,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
+const player={x:0,y:0,radius:18,speed:3.1,hp:160,maxHp:160,exp:0,maxExp:50,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
 
 const keys={};
 window.addEventListener("keydown",e=>{audio.init();keys[e.key.toLowerCase()]=true;if(e.code==="Space")useUltimate();if(e.code==="Tab"){e.preventDefault();toggleStatusModal()}});
@@ -1742,7 +1742,7 @@ const getWaveEnemyHp=()=>getNewSpawnEnemyHp();
 function getWaveExpDropProfile(targetWave=waveNumber){
   const w=Math.max(1,Math.floor(Number(targetWave)||1));
   const tierIdx=Math.floor((w-1)/3);
-  const baseExp=15+(tierIdx*20);
+  const baseExp=1+(tierIdx*5);
   const palette=[
     {color:"#34d399",edge:"#a7f3d0",glow:"rgba(52,211,153,0.55)",kind:"emerald_tier1"},
     {color:"#38bdf8",edge:"#e0f2fe",glow:"rgba(56,189,248,0.68)",kind:"sapphire_tier2"},
@@ -1759,7 +1759,7 @@ function getEnemyDropExp(enemyWave=waveNumber){
   const prof=getWaveExpDropProfile(enemyWave);
   const expP=player.passives.find(p=>p.id==="p_exp");
   const mult=expP?(1+expP.lvl*0.2):1;
-  return Math.round(prof.baseExp*mult);
+  return Math.max(1,Math.round(prof.baseExp*mult));
 }
 const getWaveGemExp=()=>getEnemyDropExp(waveNumber);
 const getCurrentScore=()=>Math.round(gameTime*10+killCount*25+player.level*100+waveNumber*150+bonusScorePoints);
@@ -1865,7 +1865,7 @@ function spawnEnemy(){
     kind:tpl.kind,name:tpl.name,color:tpl.color,accent:tpl.accent,
     x:player.x+Math.cos(ang)*dist,y:player.y+Math.sin(ang)*dist,
     radius:tpl.radius,speed:tpl.speed*(1+Math.min(.8,(waveNumber-1)*.04)),
-    hp:waveHp,maxHp:waveHp,exp:tpl.exp,animTimer:Math.random()*10,frozen:0,facing:1
+    hp:waveHp,maxHp:waveHp,exp:tpl.exp,animTimer:Math.random()*10,frozen:0,facing:1,spawnWave:waveNumber
   });
 }
 
@@ -2304,32 +2304,16 @@ function updateGame(dt){
       killCount++;
       const dropWave=e.spawnWave||waveNumber;
       const dropProf=getWaveExpDropProfile(dropWave);
-      const dropExpVal=getEnemyDropExp(dropWave);
-      const mergeRange=38;
-      let merged=false;
-      for(let gIdx=0;gIdx<gems.length;gIdx++){
-        const existingGem=gems[gIdx];
-        if(!existingGem.magnetized&&existingGem.waveTier===dropWave&&Math.hypot(existingGem.x-e.x,existingGem.y-e.y)<=mergeRange){
-          existingGem.exp=(existingGem.exp||0)+dropExpVal;
-          existingGem.x=(existingGem.x+e.x)*0.5;
-          existingGem.y=(existingGem.y+e.y)*0.5;
-          merged=true;
-          break;
-        }
-      }
-      if(!merged){
-        if(gems.length>=120){
-          gems[0].exp=(gems[0].exp||0)+dropExpVal;
-          gems[0].x=e.x;
-          gems[0].y=e.y;
-        }else{
-          gems.push({
-            x:e.x,y:e.y,
-            exp:dropExpVal,
-            waveTier:dropWave,
-            dropProfile:dropProf
-          });
-        }
+      const dropExpVal=Math.max(Number(e.exp)||0,getEnemyDropExp(dropWave));
+      gems.push({
+        x:e.x,y:e.y,
+        exp:dropExpVal,
+        waveTier:dropWave,
+        dropProfile:dropProf
+      });
+      if(gems.length>140){
+        const oldest=gems.shift();
+        if(oldest)oldest.magnetized=true;
       }
       if(items.length<8){
         const roll=Math.random();
@@ -2819,7 +2803,7 @@ function setupPlayerForRun(){
   player.maxHp=baseHp;
   player.hp=baseHp;
   player.exp=0;
-  player.maxExp=500;
+  player.maxExp=50;
   player.level=1;
   player.facing=1;
   player.animTimer=0;
@@ -3210,7 +3194,7 @@ function gainExp(amount){
   while(player.exp>=player.maxExp){
     player.exp-=player.maxExp;
     player.level+=1;
-    player.maxExp=Math.round(player.maxExp*1.25);
+    player.maxExp=Math.max(1,Math.round(player.maxExp*1.25));
     spawnDamageText(player.x,player.y-34,`⬆️ LV.${player.level}!`);
     leveledUp=true;
   }
@@ -3222,194 +3206,246 @@ function gainExp(amount){
 
 let pendingUpgradeChoices=[];
 
+// 무기·스킬·패시브·합성 조합식 INDEX 테이블
+const UPGRADE_SYSTEM_INDEX={
+  weaponsById:new Map(ALL_WEAPONS.map((w,idx)=>[w.id,{index:idx,item:w}])),
+  skillsById:new Map(ALL_SKILLS.map((s,idx)=>[s.id,{index:idx,item:s}])),
+  passivesById:new Map(ALL_PASSIVES.map((p,idx)=>[p.id,{index:idx,item:p}])),
+  evolutionsById:new Map(EVOLVED_WEAPONS.map((ev,idx)=>[ev.id,{index:idx,item:ev}])),
+  evolutionByBaseWeapon:new Map(EVOLVED_WEAPONS.map((ev,idx)=>[ev.req,{index:idx,item:ev}])),
+  evolutionsByReqPassive:new Map()
+};
+EVOLVED_WEAPONS.forEach((ev,idx)=>{
+  const key=ev.reqP;
+  const list=UPGRADE_SYSTEM_INDEX.evolutionsByReqPassive.get(key)||[];
+  list.push({index:idx,item:ev});
+  UPGRADE_SYSTEM_INDEX.evolutionsByReqPassive.set(key,list);
+});
+
+function getOwnedItemLevelById(id){
+  const w=(player.weapons||[]).find(x=>x&&x.id===id);
+  if(w)return Number(w.lvl)||1;
+  const s=(player.skills||[]).find(x=>x&&x.id===id);
+  if(s)return Number(s.lvl)||1;
+  const p=(player.passives||[]).find(x=>x&&x.id===id);
+  if(p)return Number(p.lvl)||1;
+  return 0;
+}
+
+function getDefByIdFromIndex(id){
+  if(UPGRADE_SYSTEM_INDEX.passivesById.has(id))return UPGRADE_SYSTEM_INDEX.passivesById.get(id).item;
+  if(UPGRADE_SYSTEM_INDEX.skillsById.has(id))return UPGRADE_SYSTEM_INDEX.skillsById.get(id).item;
+  if(UPGRADE_SYSTEM_INDEX.weaponsById.has(id))return UPGRADE_SYSTEM_INDEX.weaponsById.get(id).item;
+  if(UPGRADE_SYSTEM_INDEX.evolutionsById.has(id))return UPGRADE_SYSTEM_INDEX.evolutionsById.get(id).item;
+  return null;
+}
+
 function buildUpgradeChoices(){
   const candidatePool=[];
   const activeJob=getActiveJobIndex();
-  const ownedSkillOrPassiveList=[...(player.passives||[]),...(player.skills||[])];
+  const isEn=currentUiLang==="en";
 
-  // 진화/합성 조합식 지도: 무기 <-> 패시브/스킬 양방향 추천 안내용
-  const recipeByWeapon=new Map(EVOLVED_WEAPONS.map(ev=>[ev.req,ev]));
-  const recipesByPassive=new Map();
-  EVOLVED_WEAPONS.forEach(ev=>{
-    const arr=recipesByPassive.get(ev.reqP)||[];
-    arr.push(ev);
-    recipesByPassive.set(ev.reqP,arr);
-  });
-
-  // 1렙만 올리면 되는 무기(현재 Lv.5이면서 이미 진화했거나 진화 대상이 없는 무기)가 있는지 확인해
-  // 다른 6렙 미진화 무기들이 선택지에 섞여 나오지 않도록 필터링
-  const hasSingleLevelUpWeapon=player.weapons.some(w=>{
-    const curLvl=w.lvl||1;
-    const isEvolved=String(w.id||"").startsWith("evo_")||Boolean(w.evolved);
+  const hasSingleLevelUpWeapon=(player.weapons||[]).some(w=>{
+    const curLvl=Number(w&&w.lvl)||1;
+    const isEvolved=String(w&&w.id||"").startsWith("evo_")||Boolean(w&&w.evolved);
     return curLvl===5&&isEvolved;
   });
 
-  // 1) 즉시 합성(진화) 가능한 무기 (보유 무기 Lv.6 + 요구 스킬/패시브 Lv.6 충족 시에만 생성)
-  EVOLVED_WEAPONS.forEach(evo=>{
-    const alreadyOwned=player.weapons.some(w=>w.id===evo.id);
-    const baseW=player.weapons.find(w=>w.id===evo.req);
-    const reqP=ownedSkillOrPassiveList.find(p=>p.id===evo.reqP);
-    const reqPassiveDef=ALL_PASSIVES.find(p=>p.id===evo.reqP)||ALL_SKILLS.find(s=>s.id===evo.reqP);
-    const reqPassiveName=reqPassiveDef?getItemName(reqPassiveDef):evo.reqP;
-    const canFuseNow=!alreadyOwned&&Boolean(baseW&&(baseW.lvl||1)>=6&&reqP&&(reqP.lvl||1)>=6);
+  // 1) INDEX 기준 즉시 합성 가능한 진화 무기 (보유 무기 Lv.6 + 요구 패시브/스킬 Lv.6 충족 시)
+  EVOLVED_WEAPONS.forEach((evo,evoIndex)=>{
+    const alreadyOwned=(player.weapons||[]).some(w=>w&&w.id===evo.id);
+    const baseWeaponLvl=getOwnedItemLevelById(evo.req);
+    const reqPartLvl=getOwnedItemLevelById(evo.reqP);
+    const reqPartDef=getDefByIdFromIndex(evo.reqP);
+    const reqPartName=reqPartDef?getItemName(reqPartDef):evo.reqP;
+    const canFuseNow=!alreadyOwned&&baseWeaponLvl>=6&&reqPartLvl>=6;
     if(canFuseNow){
       candidatePool.push({
+        indexKey:`EVO_${evoIndex}_${evo.id}`,
         category:"evo_weapon",
         data:evo,
         isNew:true,
         lvl:1,
         canFuseNow:true,
         recommended:true,
-        fusionHint:currentUiLang==="en"
-          ?`Required Passive: ${reqPassiveName} (Lv.6)`
-          :`필요 패시브: ${reqPassiveName} (Lv.6)`,
-        recommendReason:currentUiLang==="en"
-          ?`Ready (${reqPassiveName})`
-          :`합성 가능 (${reqPassiveName})`
+        fusionHint:isEn
+          ?`Required Ingredient: ${reqPartName} (Lv.6)`
+          :`필요 재료: ${reqPartName} (Lv.6)`,
+        recommendReason:isEn
+          ?`Ready (${reqPartName})`
+          :`합성 가능 (${reqPartName})`
       });
     }
   });
 
-  // 2) 보유 중인 무기 강화 (만렙 무기 제외, 1렙만 올리면 되는 무기가 있을 때는 다른 6렙 무기 배제)
-  player.weapons.forEach(w=>{
-    const curLvl=w.lvl||1;
-    if(isWeaponMaxed(w))return;
+  // 2) 보유 무기 강화 (INDEX 기반 합성 연계 안내)
+  (player.weapons||[]).forEach((w,wIndex)=>{
+    const curLvl=Number(w&&w.lvl)||1;
+    if(!w||isWeaponMaxed(w))return;
     if(hasSingleLevelUpWeapon&&curLvl>=6)return;
     if(curLvl<6){
-      const evoTarget=recipeByWeapon.get(w.id);
-      const isFusionIngredient=Boolean(evoTarget&&!player.weapons.some(ow=>ow.id===evoTarget.id));
-      const reqPassiveDef=evoTarget?(ALL_PASSIVES.find(p=>p.id===evoTarget.reqP)||ALL_SKILLS.find(s=>s.id===evoTarget.reqP)):null;
-      const reqPassiveName=reqPassiveDef?getItemName(reqPassiveDef):"";
+      const evoEntry=UPGRADE_SYSTEM_INDEX.evolutionByBaseWeapon.get(w.id);
+      const evoTarget=evoEntry?evoEntry.item:null;
+      const isFusionIngredient=Boolean(evoTarget&&!(player.weapons||[]).some(ow=>ow&&ow.id===evoTarget.id));
+      const reqPartDef=evoTarget?getDefByIdFromIndex(evoTarget.reqP):null;
+      const reqPartName=reqPartDef?getItemName(reqPartDef):"";
       candidatePool.push({
+        indexKey:`WPN_${wIndex}_${w.id}`,
         category:"weapon",
         data:w,
         isNew:false,
         lvl:curLvl+1,
         recommended:isFusionIngredient,
         fusionHint:evoTarget
-          ?(currentUiLang==="en"
-            ?`Fusion → ${getItemName(evoTarget)} (Need: ${reqPassiveName} Lv.6)`
-            :`합성 → ${getItemName(evoTarget)} (필요 패시브: ${reqPassiveName} Lv.6)`)
+          ?(isEn
+            ?`Fusion → ${getItemName(evoTarget)} (Need: ${reqPartName} Lv.6)`
+            :`합성 → ${getItemName(evoTarget)} (필요 재료: ${reqPartName} Lv.6)`)
           :"",
         recommendReason:isFusionIngredient
-          ?(currentUiLang==="en"?`Need ${reqPassiveName}`:`필요 패시브: ${reqPassiveName}`)
+          ?(isEn?`Need ${reqPartName}`:`필요 재료: ${reqPartName}`)
           :""
       });
     }
   });
 
-  // 3) 보유 중인 스킬 강화 (완전 랜덤 풀 포함)
-  player.skills.forEach(s=>{
-    const curLvl=s.lvl||1;
-    if(curLvl<6){
-      candidatePool.push({category:"skill",data:s,isNew:false,lvl:curLvl+1,recommended:false,fusionHint:"",recommendReason:""});
+  // 3) 보유 스킬 강화
+  (player.skills||[]).forEach((s,sIndex)=>{
+    const curLvl=Number(s&&s.lvl)||1;
+    if(s&&curLvl<6){
+      candidatePool.push({
+        indexKey:`SKL_${sIndex}_${s.id}`,
+        category:"skill",
+        data:s,
+        isNew:false,
+        lvl:curLvl+1,
+        recommended:false,
+        fusionHint:"",
+        recommendReason:""
+      });
     }
   });
 
-  // 4) 보유 중인 패시브 강화
-  player.passives.forEach(p=>{
-    const curLvl=p.lvl||1;
-    if(curLvl<6){
-      const allLinkedEvos=recipesByPassive.get(p.id)||[];
-      const activeLinkedEvos=allLinkedEvos.filter(ev=>!player.weapons.some(ow=>ow.id===ev.id));
+  // 4) 보유 패시브 강화 (INDEX 기반 합성 연계 추천)
+  (player.passives||[]).forEach((p,pIndex)=>{
+    const curLvl=Number(p&&p.lvl)||1;
+    if(p&&curLvl<6){
+      const linkedEntries=UPGRADE_SYSTEM_INDEX.evolutionsByReqPassive.get(p.id)||[];
+      const activeLinkedEvos=linkedEntries
+        .map(entry=>entry.item)
+        .filter(ev=>!(player.weapons||[]).some(ow=>ow&&ow.id===ev.id));
       const isFusionPassive=activeLinkedEvos.length>0;
       const evoNames=activeLinkedEvos.map(ev=>getItemName(ev)).join(", ");
       candidatePool.push({
+        indexKey:`PSV_${pIndex}_${p.id}`,
         category:"passive",
         data:p,
         isNew:false,
         lvl:curLvl+1,
         recommended:isFusionPassive,
-        fusionHint:allLinkedEvos.length>0
-          ?(currentUiLang==="en"
-            ?`Fusion Weapon: ${allLinkedEvos.map(ev=>getItemName(ev)).join(", ")}`
-            :`합성 무기: ${allLinkedEvos.map(ev=>getItemName(ev)).join(", ")}`)
+        fusionHint:linkedEntries.length>0
+          ?(isEn
+            ?`Fusion Weapon: ${linkedEntries.map(entry=>getItemName(entry.item)).join(", ")}`
+            :`합성 무기: ${linkedEntries.map(entry=>getItemName(entry.item)).join(", ")}`)
           :"",
         recommendReason:isFusionPassive
-          ?(currentUiLang==="en"?`Fusion Weapon: ${evoNames}`:`합성 무기: ${evoNames}`)
+          ?(isEn?`Fusion Weapon: ${evoNames}`:`합성 무기: ${evoNames}`)
           :""
       });
     }
   });
 
   // 5) 신규 무기
-  if(player.weapons.length<3){
-    ALL_WEAPONS.forEach(w=>{
-      const owned=player.weapons.some(ow=>ow.id===w.id);
-      const evoOwned=player.weapons.some(ow=>ow.req===w.id);
+  if((player.weapons||[]).length<3){
+    ALL_WEAPONS.forEach((w,wIdx)=>{
+      const owned=(player.weapons||[]).some(ow=>ow&&ow.id===w.id);
+      const evoOwned=(player.weapons||[]).some(ow=>ow&&ow.req===w.id);
       if(!owned&&!evoOwned&&(w.uniqueJob===null||w.uniqueJob===undefined||w.uniqueJob===activeJob)){
-        const evoTarget=recipeByWeapon.get(w.id);
-        const matchesOwnedPassive=Boolean(evoTarget&&player.passives.some(op=>op.id===evoTarget.reqP));
-        const reqPassiveDef=evoTarget?(ALL_PASSIVES.find(p=>p.id===evoTarget.reqP)||ALL_SKILLS.find(s=>s.id===evoTarget.reqP)):null;
-        const reqPassiveName=reqPassiveDef?getItemName(reqPassiveDef):"";
+        const evoEntry=UPGRADE_SYSTEM_INDEX.evolutionByBaseWeapon.get(w.id);
+        const evoTarget=evoEntry?evoEntry.item:null;
+        const matchesOwnedPart=Boolean(evoTarget&&getOwnedItemLevelById(evoTarget.reqP)>0);
+        const reqPartDef=evoTarget?getDefByIdFromIndex(evoTarget.reqP):null;
+        const reqPartName=reqPartDef?getItemName(reqPartDef):"";
         candidatePool.push({
+          indexKey:`NEW_WPN_${wIdx}_${w.id}`,
           category:"weapon",
           data:w,
           isNew:true,
           lvl:1,
-          recommended:matchesOwnedPassive,
+          recommended:matchesOwnedPart,
           fusionHint:evoTarget
-            ?(currentUiLang==="en"
-              ?`Fusion → ${getItemName(evoTarget)} (Need: ${reqPassiveName})`
-              :`합성 → ${getItemName(evoTarget)} (필요 패시브: ${reqPassiveName})`)
+            ?(isEn
+              ?`Fusion → ${getItemName(evoTarget)} (Need: ${reqPartName})`
+              :`합성 → ${getItemName(evoTarget)} (필요 재료: ${reqPartName})`)
             :"",
-          recommendReason:matchesOwnedPassive
-            ?(currentUiLang==="en"?`Need ${reqPassiveName}`:`필요 패시브: ${reqPassiveName}`)
+          recommendReason:matchesOwnedPart
+            ?(isEn?`Need ${reqPartName}`:`필요 재료: ${reqPartName}`)
             :""
         });
       }
     });
   }
 
-  // 6) 신규 액티브 스킬 (완전 랜덤 풀 포함)
-  if(player.skills.length<3){
-    ALL_SKILLS.forEach(s=>{
-      const owned=player.skills.some(os=>os.id===s.id);
+  // 6) 신규 액티브 스킬
+  if((player.skills||[]).length<3){
+    ALL_SKILLS.forEach((s,sIdx)=>{
+      const owned=(player.skills||[]).some(os=>os&&os.id===s.id);
       if(!owned){
-        candidatePool.push({category:"skill",data:s,isNew:true,lvl:1,recommended:false,fusionHint:"",recommendReason:""});
+        candidatePool.push({
+          indexKey:`NEW_SKL_${sIdx}_${s.id}`,
+          category:"skill",
+          data:s,
+          isNew:true,
+          lvl:1,
+          recommended:false,
+          fusionHint:"",
+          recommendReason:""
+        });
       }
     });
   }
 
-  // 7) 신규 패시브
-  if(player.passives.length<3){
-    ALL_PASSIVES.forEach(p=>{
-      const owned=player.passives.some(op=>op.id===p.id);
+  // 7) 신규 패시브 (INDEX 기반 보유 무기 연계 추천)
+  if((player.passives||[]).length<3){
+    ALL_PASSIVES.forEach((p,pIdx)=>{
+      const owned=(player.passives||[]).some(op=>op&&op.id===p.id);
       if(!owned){
-        const allLinkedEvos=recipesByPassive.get(p.id)||[];
-        const activeLinkedEvos=allLinkedEvos.filter(ev=>
-          player.weapons.some(ow=>ow.id===ev.req)&&!player.weapons.some(ow=>ow.id===ev.id)
-        );
+        const linkedEntries=UPGRADE_SYSTEM_INDEX.evolutionsByReqPassive.get(p.id)||[];
+        const activeLinkedEvos=linkedEntries
+          .map(entry=>entry.item)
+          .filter(ev=>
+            (player.weapons||[]).some(ow=>ow&&ow.id===ev.req)&&
+            !(player.weapons||[]).some(ow=>ow&&ow.id===ev.id)
+          );
         const matchesOwnedWeapon=activeLinkedEvos.length>0;
-        const evoNames=allLinkedEvos.map(ev=>getItemName(ev)).join(", ");
+        const evoNames=activeLinkedEvos.map(ev=>getItemName(ev)).join(", ");
         candidatePool.push({
+          indexKey:`NEW_PSV_${pIdx}_${p.id}`,
           category:"passive",
           data:p,
           isNew:true,
           lvl:1,
           recommended:matchesOwnedWeapon,
-          fusionHint:allLinkedEvos.length>0
-            ?(currentUiLang==="en"
-              ?`Fusion Weapon: ${evoNames}`
-              :`합성 무기: ${evoNames}`)
+          fusionHint:linkedEntries.length>0
+            ?(isEn
+              ?`Fusion Weapon: ${linkedEntries.map(entry=>getItemName(entry.item)).join(", ")}`
+              :`합성 무기: ${linkedEntries.map(entry=>getItemName(entry.item)).join(", ")}`)
             :"",
           recommendReason:matchesOwnedWeapon
-            ?(currentUiLang==="en"?`Fusion Weapon: ${evoNames}`:`합성 무기: ${evoNames}`)
+            ?(isEn?`Fusion Weapon: ${evoNames}`:`합성 무기: ${evoNames}`)
             :""
         });
       }
     });
   }
 
-  // 합성이 가능한 상태(canFuseNow)의 합성무기만 선택창에 우선 배치하고, 그 외에는 완전 랜덤으로 채움
   const evoReadyChoices=candidatePool.filter(c=>c.category==="evo_weapon"&&c.canFuseNow).sort(()=>Math.random()-.5);
   const regularChoices=candidatePool.filter(c=>!(c.category==="evo_weapon"&&c.canFuseNow)).sort(()=>Math.random()-.5);
   const finalChoices=[...evoReadyChoices,...regularChoices].slice(0,3);
 
   if(finalChoices.length===0&&areAllWeaponsMaxed()){
-    const isEn=currentUiLang==="en";
     return [
       {
+        indexKey:"MAX_BONUS_500",
         category:"bonus_500",
         data:{icon:"🏆",name:isEn?"+500 Score":"500 포인트 획득",desc:isEn?"All weapons are maxed! Gain 500 bonus points.":"모든 무기가 만렙입니다! 500점을 획득합니다."},
         isNew:true,
@@ -3419,6 +3455,7 @@ function buildUpgradeChoices(){
         recommendReason:""
       },
       {
+        indexKey:"MAX_HEAL_25",
         category:"heal_25",
         data:{icon:"💖",name:isEn?"25% HP Recovery":"체력 25% 회복",desc:isEn?"All weapons are maxed! Restore 25% of Max HP.":"모든 무기가 만렙입니다! 최대 체력의 25%를 회복합니다."},
         isNew:true,
