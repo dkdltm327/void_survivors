@@ -1359,10 +1359,55 @@ function toggleAudioModal(){
 }
 
 const canvas=document.getElementById("gameCanvas");
-const ctx=canvas.getContext("2d");
+const ctx=canvas.getContext("2d",{alpha:false,desynchronized:true})||canvas.getContext("2d");
 let viewScale=1;
+const IS_LOW_END_DEVICE=(typeof navigator!=="undefined"&&((navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||(navigator.deviceMemory&&navigator.deviceMemory<=4)))||false;
+let bgTileCacheCanvas=null;
+let bgTileCacheKey="";
+
+function ensureBgTileCache(){
+  const tile=96;
+  const key=`${tile}_v1`;
+  if(bgTileCacheCanvas&&bgTileCacheKey===key)return bgTileCacheCanvas;
+  const c=document.createElement("canvas");
+  c.width=tile;
+  c.height=tile;
+  const g=c.getContext("2d");
+  g.fillStyle="#14171f";
+  g.fillRect(0,0,tile,tile);
+  g.fillStyle="#171a22";
+  g.fillRect(2,2,tile-4,tile-4);
+  g.strokeStyle="rgba(255,255,255,0.05)";
+  g.lineWidth=1;
+  g.beginPath();
+  g.moveTo(3,tile-3);
+  g.lineTo(3,3);
+  g.lineTo(tile-3,3);
+  g.stroke();
+  g.strokeStyle="rgba(0,0,0,0.65)";
+  g.lineWidth=1.5;
+  g.strokeRect(0.5,0.5,tile-1,tile-1);
+  g.strokeStyle="rgba(0,0,0,0.42)";
+  g.lineWidth=1;
+  g.beginPath();
+  g.moveTo(tile*0.5,2);
+  g.lineTo(tile*0.5,tile-2);
+  g.moveTo(2,tile*0.5);
+  g.lineTo(tile-2,tile*0.5);
+  g.stroke();
+  g.fillStyle="rgba(203,213,225,0.14)";
+  g.beginPath();
+  g.arc(tile*0.28,tile*0.32,1.3,0,Math.PI*2);
+  g.arc(tile*0.74,tile*0.68,1.3,0,Math.PI*2);
+  g.fill();
+  bgTileCacheCanvas=c;
+  bgTileCacheKey=key;
+  return bgTileCacheCanvas;
+}
+
 function resizeCanvas(){
-  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const maxDpr=IS_LOW_END_DEVICE?1.25:2;
+  const dpr=Math.min(window.devicePixelRatio||1,maxDpr);
   const w=window.innerWidth||800;
   const h=window.innerHeight||600;
   canvas.width=Math.floor(w*dpr);
@@ -1370,6 +1415,7 @@ function resizeCanvas(){
   canvas.style.width=w+"px";
   canvas.style.height=h+"px";
   viewScale=dpr*Math.max(0.75,Math.min(1.25,Math.min(w/1024,h/720)));
+  ensureBgTileCache();
 }
 window.addEventListener("resize",resizeCanvas);
 resizeCanvas();
@@ -1448,14 +1494,14 @@ const ALL_SKILLS=[
 const ALL_PASSIVES=[
   {id:"p_atk",name:"공격력 강화",icon:"⚔️",desc:"모든 공격 피해량이 레벨당 20% 증가합니다."},
   {id:"p_speed",name:"쿨타임 감소",icon:"⏱️",desc:"모든 무기와 스킬의 재사용 대기시간이 레벨당 15% 감소합니다."},
-  {id:"p_mspeed",name:"이동 속도",icon:"👟",desc:"이동 속도가 레벨당 15% 증가합니다."},
+  {id:"p_mspeed",name:"이동 속도",icon:"👟",desc:"이동 속도가 레벨당 18% 증가합니다."},
   {id:"p_hp",name:"최대 체력",icon:"❤️",desc:"최대 체력이 30 증가하고 체력을 회복합니다."},
   {id:"p_exp",name:"경험치 획득",icon:"💎",desc:"보석에서 얻는 경험치 획득량이 20% 증가합니다."},
   {id:"p_armor",name:"방어력",icon:"🛡️",desc:"적에게 받는 피해량이 15% 감소합니다."},
   {id:"p_crit",name:"치명타 확률",icon:"🎯",desc:"공격 시 2배 치명타 피해를 입힐 확률을 부여합니다."}
 ];
 
-const player={x:0,y:0,radius:18,speed:3.1,hp:160,maxHp:160,exp:0,maxExp:50,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
+const player={x:0,y:0,radius:18,speed:4.4,hp:160,maxHp:160,exp:0,maxExp:50,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
 
 const keys={};
 window.addEventListener("keydown",e=>{audio.init();keys[e.key.toLowerCase()]=true;if(e.code==="Space")useUltimate();if(e.code==="Tab"){e.preventDefault();toggleStatusModal()}});
@@ -1848,7 +1894,7 @@ function checkWaveAndBoss(){
 function spawnEnemy(){
   if(currentBoss)return;
   refreshWaveMonsterPool();
-  const cap=Math.min(55,32+waveNumber*3);
+  const cap=IS_LOW_END_DEVICE?Math.min(36,24+waveNumber*2):Math.min(55,32+waveNumber*3);
   if(enemies.length>=cap)return;
 
   let tpl=activeWaveMonsterPool[Math.random()*activeWaveMonsterPool.length|0];
@@ -1895,8 +1941,18 @@ function spawnArrowBurstFX(x,y,angle,isEvo=false){
 }
 
 const GAME_SPEED_SCALE=0.68;
+const TARGET_FRAME_INTERVAL_MS=IS_LOW_END_DEVICE?(1000/45):(1000/60);
+let lastHudDomSyncAt=0;
+
 function gameLoop(now){
-  let dt=(now-lastFrameTime)/1000;if(dt>.1)dt=.1;lastFrameTime=now;
+  let dt=(now-lastFrameTime)/1000;
+  if(dt>.1)dt=.1;
+  const elapsedSinceLast=(now-lastFrameTime);
+  if(elapsedSinceLast<TARGET_FRAME_INTERVAL_MS&&gameState==="PLAYING"){
+    animRequestId=requestAnimationFrame(gameLoop);
+    return;
+  }
+  lastFrameTime=now;
   if(gameState==="PLAYING")updateGame(dt*GAME_SPEED_SCALE);
   renderGame();animRequestId=requestAnimationFrame(gameLoop);
 }
@@ -1931,12 +1987,16 @@ function updateGame(dt){
     gameTime+=dt;
     checkWaveAndBoss();
   }
-  const timerEl=document.getElementById("game-timer");
-  if(timerEl)timerEl.textContent=formatTimeSec(gameTime);
-  const killEl=document.getElementById("kill-count");
-  if(killEl)killEl.textContent=currentUiLang==="en"?`Kills: ${killCount}`:`처치: ${killCount}`;
-  const scoreEl=document.getElementById("score-hud");
-  if(scoreEl)scoreEl.textContent=currentUiLang==="en"?`Score: ${getCurrentScore().toLocaleString()}`:`점수: ${getCurrentScore().toLocaleString()}`;
+  const nowPerf=performance.now();
+  if(nowPerf-lastHudDomSyncAt>=90){
+    lastHudDomSyncAt=nowPerf;
+    const timerEl=document.getElementById("game-timer");
+    if(timerEl)timerEl.textContent=formatTimeSec(gameTime);
+    const killEl=document.getElementById("kill-count");
+    if(killEl)killEl.textContent=currentUiLang==="en"?`Kills: ${killCount}`:`처치: ${killCount}`;
+    const scoreEl=document.getElementById("score-hud");
+    if(scoreEl)scoreEl.textContent=currentUiLang==="en"?`Score: ${getCurrentScore().toLocaleString()}`:`점수: ${getCurrentScore().toLocaleString()}`;
+  }
   if(waveBannerTimer>0)waveBannerTimer-=dt;
   if(bossWarningTimer>0){
     bossWarningTimer-=dt;
@@ -2058,7 +2118,9 @@ function updateGame(dt){
   if(keys.w||keys.arrowup)dy-=1;if(keys.s||keys.arrowdown)dy+=1;
   if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;
   if(touchActive){dx=joyMove.x;dy=joyMove.y}
-  if(dx||dy){const l=Math.hypot(dx,dy);player.x+=dx/l*player.speed;player.y+=dy/l*player.speed;if(dx)player.facing=dx>0?1:-1;player.animTimer+=dt*12;player.isMoving=true}
+  const mspeedP=player.passives.find(p=>p.id==="p_mspeed");
+  const effectiveSpeed=player.speed*(mspeedP?(1+mspeedP.lvl*0.18):1);
+  if(dx||dy){const l=Math.hypot(dx,dy);player.x+=dx/l*effectiveSpeed;player.y+=dy/l*effectiveSpeed;if(dx)player.facing=dx>0?1:-1;player.animTimer+=dt*13.5;player.isMoving=true}
   else{player.animTimer+=dt*3;player.isMoving=false}
 
   if(bossArenaBarrier&&bossArenaBarrier.active){
@@ -2290,8 +2352,13 @@ function updateGame(dt){
     }
     ef.x+=ef.vx||0;ef.y+=ef.vy||0;ef.life-=dt;if(ef.life<=0)effects.splice(i,1);
   }
-  if(effects.length>120){
-    effects.splice(0,effects.length-120);
+  const maxEffectsCap=IS_LOW_END_DEVICE?70:120;
+  if(effects.length>maxEffectsCap){
+    effects.splice(0,effects.length-maxEffectsCap);
+  }
+  const maxDamageTextsCap=IS_LOW_END_DEVICE?22:36;
+  if(damageTexts.length>maxDamageTextsCap){
+    damageTexts.splice(0,damageTexts.length-maxDamageTextsCap);
   }
   if(damageTexts.length>36){
     damageTexts.splice(0,damageTexts.length-36);
@@ -2799,7 +2866,7 @@ function setupPlayerForRun(){
   player.x=0;
   player.y=0;
   player.radius=18;
-  player.speed=3.1;
+  player.speed=4.4;
   player.maxHp=baseHp;
   player.hp=baseHp;
   player.exp=0;
@@ -3518,7 +3585,7 @@ function applyUpgradeSelection(idx){
       player.maxHp+=30;
       player.hp=Math.min(player.maxHp,player.hp+30);
     }else if(choice.data.id==="p_mspeed"){
-      player.speed=Math.min(4.6,player.speed*1.045);
+      player.speed=Math.min(6.4,player.speed*1.09);
     }
   }
 
@@ -4007,7 +4074,7 @@ function drawRollingCrystal(orb){
 function drawVoidEnemy(e){
   ctx.save();ctx.translate(e.x,e.y);
   const trimCol=e.frozen>0?"#7dd3fc":(e.accent||"#d8c3ff");
-  const sdOpts={pose:e.frozen>0?"idle":"walk",rim:enemies.length<=25,fast:true};
+  const sdOpts={pose:e.frozen>0?"idle":"walk",rim:!IS_LOW_END_DEVICE&&enemies.length<=18,fast:true};
   const tSec=e.animTimer*0.28;
   const scaleFactor=Math.max(0.38,Math.min(0.58,(e.radius||16)/36));
 
@@ -5097,26 +5164,16 @@ function drawRealisticVoidBackground(){
   const tile=96,viewW=(canvas.width/viewScale)+tile*4,viewH=(canvas.height/viewScale)+tile*4;
   const sx0=Math.floor((player.x-viewW*0.5)/tile)*tile,ex0=Math.ceil((player.x+viewW*0.5)/tile)*tile;
   const sy0=Math.floor((player.y-viewH*0.5)/tile)*tile,ey0=Math.ceil((player.y+viewH*0.5)/tile)*tile;
+  const tileImg=ensureBgTileCache();
   ctx.save();
   ctx.fillStyle="#12141a";ctx.fillRect(sx0,sy0,ex0-sx0,ey0-sy0);
   for(let x=sx0;x<ex0;x+=tile){
     for(let y=sy0;y<ey0;y+=tile){
+      ctx.drawImage(tileImg,x,y,tile,tile);
       const hash=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;
-      const hash2=Math.abs(Math.sin(x*39.346+y*11.135)*24634.6345)%1;
-      ctx.fillStyle=hash>.65?"#1b1e26":(hash>.3?"#171a22":"#14171f");ctx.fillRect(x+2,y+2,tile-4,tile-4);
-      ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+3,y+tile-3);ctx.lineTo(x+3,y+3);ctx.lineTo(x+tile-3,y+3);ctx.stroke();
-      ctx.strokeStyle="rgba(0,0,0,0.65)";ctx.lineWidth=1.5;ctx.strokeRect(x+0.5,y+0.5,tile-1,tile-1);
-      if(hash2>0.48){
-        ctx.strokeStyle="rgba(0,0,0,0.42)";ctx.lineWidth=1;
-        ctx.beginPath();ctx.moveTo(x+tile*0.5,y+2);ctx.lineTo(x+tile*0.5,y+tile-2);ctx.moveTo(x+2,y+tile*0.5);ctx.lineTo(x+tile-2,y+tile*0.5);ctx.stroke();
-      }
       if(hash>0.78){
-        const mx=x+20+((hash*53)%(tile-40)),my=y+20+((hash2*61)%(tile-40));
+        const mx=x+24,my=y+24;
         ctx.fillStyle="rgba(74,108,88,0.14)";ctx.beginPath();ctx.arc(mx,my,16,0,Math.PI*2);ctx.fill();
-      }
-      if(hash2>0.35){
-        const px=x+12+((hash*89)%(tile-24)),py=y+12+((hash2*97)%(tile-24));
-        ctx.fillStyle="rgba(203,213,225,0.14)";ctx.beginPath();ctx.arc(px,py,1.3,0,Math.PI*2);ctx.fill();
       }
     }
   }
@@ -5580,7 +5637,7 @@ const ITEM_I18N_EN={
   skill_lightning:{name:"Chain Lightning",desc:"Zaps enemies with high-voltage blue arcs that jump between targets."},
   p_atk:{name:"Attack Power",desc:"Increases all attack damage by 20% per level."},
   p_speed:{name:"Attack Speed",desc:"Reduces all weapon and skill cooldowns by 15% per level."},
-  p_mspeed:{name:"Move Speed",desc:"Slightly increases movement speed per level (balanced)."},
+  p_mspeed:{name:"Move Speed",desc:"Increases movement speed by 18% per level."},
   p_hp:{name:"Max HP",desc:"Increases maximum HP by 30 and restores health."},
   p_exp:{name:"EXP Gain",desc:"Increases experience gained from gems by 20%."},
   p_armor:{name:"Armor",desc:"Reduces incoming damage from enemies by 15%."},
