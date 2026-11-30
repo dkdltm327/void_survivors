@@ -1504,7 +1504,7 @@ const ALL_PASSIVES=[
   {id:"p_crit",name:"치명타 확률",icon:"🎯",desc:"공격 시 2배 치명타 피해를 입힐 확률을 부여합니다."}
 ];
 
-const player={x:0,y:0,radius:18,speed:4.4,hp:160,maxHp:160,exp:0,maxExp:50,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
+const player={x:0,y:0,radius:18,speed:4.4,hp:160,maxHp:160,exp:0,maxExp:10,level:1,facing:1,animTimer:0,isMoving:false,swingAnim:0,castAnim:0,swordAnim:0,bowAnim:0,wandAnim:0,axeAnim:0,activeMotion:"none",screenShake:0,ultCd:25,ultTimer:25,weapons:[],skills:[],passives:[]};
 
 const keys={};
 let shortcutToastTimer=null;
@@ -2913,11 +2913,11 @@ function setupPlayerForRun(){
   player.x=0;
   player.y=0;
   player.radius=18;
-  player.speed=4.4;
+  player.speed=5;
   player.maxHp=baseHp;
   player.hp=baseHp;
   player.exp=0;
-  player.maxExp=50;
+  player.maxExp=20;
   player.level=1;
   player.facing=1;
   player.animTimer=0;
